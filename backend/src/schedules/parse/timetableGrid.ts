@@ -1084,7 +1084,25 @@ export function parseTimetableGrid(blocks: Block[]): ClassSession[] {
     // Some sheets split each day into labelled columns under it — "Μάθημα",
     // "Διδάσκων", "Αίθουσα" — in a row of their own.
     const roles = columnRoles(rows[headerIndex + 1] ?? [], columns);
-    const body = rows.slice(headerIndex + (roles.size >= 2 ? 2 : 1));
+    const bodyStart = headerIndex + (roles.size >= 2 ? 2 : 1);
+    const body = rows.slice(bodyStart);
+
+    // A class in a cell merged down over several rows runs to the end of the
+    // last timed row the cell covers, not of its own row alone.
+    const spanRows = new Map(block.spans?.map((span) => [`${span.row}:${span.col}`, span.rows]));
+    const reachOf = (index: number, col: number) => {
+      const covers = spanRows.get(`${index}:${col}`) ?? 1;
+      let end: string | undefined;
+      let slots = 0;
+      for (let r = index + 1; r < Math.min(rows.length, index + covers); r++) {
+        const time = timeRange.exec(cellText(rows[r]?.[0] ?? []));
+        if (time) {
+          end = pad(time[2]!);
+          slots += 1;
+        }
+      }
+      return end ? { end, slots } : undefined;
+    };
 
     // The class last placed in each column, & the slot it ended in.
     const last = new Map<number, { session: ClassSession; slot: number }>();
@@ -1093,7 +1111,8 @@ export function parseTimetableGrid(blocks: Block[]): ClassSession[] {
     let slot = 0;
     let slotEnd: string | undefined;
 
-    for (const row of body) {
+    for (const [offset, row] of body.entries()) {
+      const index = bodyStart + offset;
       // The class each day's course column holds in this row, for the
       // teacher & room columns beside it.
       const inRow = new Map<number, ClassSession>();
@@ -1182,6 +1201,7 @@ export function parseTimetableGrid(blocks: Block[]): ClassSession[] {
         }
         if (!time) continue;
 
+        const reach = reachOf(index, col);
         for (const part of stackedParts(cell)) {
           const session = parseCell(part, day, pad(time[1]!), pad(time[2]!), semester, track);
           if (!session) continue;
@@ -1203,8 +1223,8 @@ export function parseTimetableGrid(blocks: Block[]): ClassSession[] {
               above.session.course = session.course;
             }
             above.session.teacher ??= session.teacher;
-            above.session.endTime = session.endTime;
-            above.slot = slot;
+            above.session.endTime = reach?.end ?? session.endTime;
+            above.slot = slot + (reach?.slots ?? 0);
             if (!above.session.room && session.room) above.session.room = session.room;
             inRow.set(day, above.session);
             inColumn.set(col, above.session);
@@ -1221,14 +1241,15 @@ export function parseTimetableGrid(blocks: Block[]): ClassSession[] {
             above.session.course = `${above.session.course} ${session.course}`;
             above.session.teacher ??= session.teacher;
             above.session.room ??= session.room;
-            above.session.endTime = session.endTime;
-            above.slot = slot;
+            above.session.endTime = reach?.end ?? session.endTime;
+            above.slot = slot + (reach?.slots ?? 0);
             inRow.set(day, above.session);
             inColumn.set(col, above.session);
             continue;
           }
+          if (reach) session.endTime = reach.end;
           classes.push(session);
-          last.set(col, { session, slot });
+          last.set(col, { session, slot: slot + (reach?.slots ?? 0) });
           inRow.set(day, session);
           inColumn.set(col, session);
         }

@@ -65,6 +65,41 @@ describe('parseTimetableGrid', () => {
     ]);
   });
 
+  it('runs a class to the end of the rows its cell is merged down over', () => {
+    // Hourly rows, as Informatics' sheet has them, with a two-hour class merged
+    // over two of them: 11:00–13:00, not 11:00–12:00.
+    const classes = parseTimetableGrid([
+      semester('Γ΄'),
+      {
+        type: 'table',
+        header: null,
+        rows: [
+          header,
+          [
+            time('11:00 – 12:00'),
+            [],
+            [],
+            classCell('Πιθανότητες-Στατιστική', 'Γ. Βασιλειάδης', 'Αμφιθέατρο 2'),
+            [],
+            [],
+          ],
+          [time('12:00 – 13:00'), [], [], [], [], []],
+          [time('13:00 – 14:00'), [], [], [], [], []],
+        ],
+        spans: [{ row: 1, col: 3, rows: 2, cols: 1 }],
+      },
+    ]);
+
+    expect(classes).toEqual([
+      expect.objectContaining({
+        course: 'Πιθανότητες-Στατιστική',
+        day: 3,
+        startTime: '11:00',
+        endTime: '13:00',
+      }),
+    ]);
+  });
+
   it('places each day column on the right weekday', () => {
     const classes = parseTimetableGrid([
       table([
