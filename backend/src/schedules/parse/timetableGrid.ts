@@ -24,11 +24,26 @@ const cellText = (cell: Inline): string => cell.map((run) => run.text).join('');
 const tidy = (text: string): string => text.replace(/\s+/gu, ' ').trim();
 
 function classType(course: string): { course: string; type?: string } {
-  const folded = fold(course);
-  const stripped = course.replace(/\(\s*(?:φροντιστήριο|εργαστήριο)\s*\)/giu, '');
+  // A hyphen a title broke its line on joins the words again: "Ανθρώπου-" /
+  // "Μηχανής" is "Ανθρώπου-Μηχανής", not "Ανθρώπου- Μηχανής".
+  const joined = course.replace(/([α-ωά-ώϊΐ])-\s+([Α-ΩΆ-Ώ])/gu, '$1-$2');
+  const folded = fold(joined);
+  // The kind in brackets, or as the title's last word, on a line of its own:
+  // "Μαθηματική Ανάλυση Ι" / "Φροντιστήριο".
+  const words = joined.trim().split(/\s+/u);
+  const kindLast = words.length > 1 && /^(?:φροντιστηριο|εργαστηριο)$/u.test(fold(words.at(-1)!));
+  // A dash it hung off goes with it: "ΠΡΩΤΕΣ ΒΟΗΘΕΙΕΣ - ΕΡΓΑΣΤΗΡΙΟ".
+  const stripped = (
+    kindLast
+      ? words
+          .slice(0, -1)
+          .join(' ')
+          .replace(/\s*[-–:]$/u, '')
+      : joined
+  ).replace(/\(\s*(?:φροντιστήριο|εργαστήριο)\s*\)/giu, '');
   if (/φροντιστ/u.test(folded)) return { course: tidy(stripped), type: 'tutorial' };
   if (/εργαστ/u.test(folded)) return { course: tidy(stripped), type: 'lab' };
-  return { course: tidy(course) };
+  return { course: tidy(joined) };
 }
 
 // Clean a room, dropping a stray closing guillemet left when a quoted room name
@@ -40,7 +55,10 @@ function cleanRoom(room: string): string {
 
 // A line that is just a teacher's name: initials & a surname. Used only where
 // the source failed to mark the teacher italic, so the run split can't find it.
-const teacherLine = /^(?:[Α-ΩΆ-Ώ]\.\s*){1,3}[Α-ΩΆ-Ώ][α-ωά-ώϊΐ'’]+$/u;
+// Several teachers of one class are joined by a dash, a comma or a slash:
+// "Δ. Βέργαδος – Χ.Χυτήρης".
+const oneTeacher = String.raw`(?:[Α-ΩΆ-Ώ]\.\s*){1,3}[Α-ΩΆ-Ώ][α-ωά-ώϊΐ'’]+`;
+const teacherLine = new RegExp(String.raw`^${oneTeacher}(?:\s*[–,&/-]\s*${oneTeacher})*$`, 'u');
 
 // Words a line of a course title can end on only if the title runs on to the
 // next line: "ΕΙΣΑΓΩΓΗ ΣΤΗ" / "ΔΙΟΙΚΗΣΗ ΕΠΙΧΕΙΡΗΣΕΩΝ".

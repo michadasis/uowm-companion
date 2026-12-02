@@ -100,6 +100,39 @@ describe('parseTimetableGrid', () => {
     ]);
   });
 
+  it('reads a tutorial named on its own line, joint teachers & a title broken at a hyphen', () => {
+    const lines = (text: string): Inline => [run(text)];
+    const classes = parseTimetableGrid([
+      semester('Ε΄'),
+      table([
+        header,
+        [
+          time('09:00 – 10:00'),
+          lines('Μαθηματική Ανάλυση Ι\nΦροντιστήριο\nΓ. Ψαραδάκης\nΑμφιθέατρο 2'),
+          lines('Προγραμματισμός στο Διαδίκτυο\nΔ. Βέργαδος – Χ.Χυτήρης\nΕργ. Α3'),
+          lines('Αλληλεπίδραση Ανθρώπου-\nΜηχανής\nΒ. Ρέκκας\nΒ11'),
+          lines('ΠΡΩΤΕΣ ΒΟΗΘΕΙΕΣ - ΕΡΓΑΣΤΗΡΙΟ'),
+          [],
+        ],
+      ]),
+    ]);
+
+    expect(classes).toEqual([
+      expect.objectContaining({
+        course: 'Μαθηματική Ανάλυση Ι',
+        type: 'tutorial',
+        teacher: 'Γ. Ψαραδάκης',
+      }),
+      expect.objectContaining({
+        course: 'Προγραμματισμός στο Διαδίκτυο',
+        teacher: 'Δ. Βέργαδος – Χ.Χυτήρης',
+        room: 'Εργ. Α3',
+      }),
+      expect.objectContaining({ course: 'Αλληλεπίδραση Ανθρώπου-Μηχανής', teacher: 'Β. Ρέκκας' }),
+      expect.objectContaining({ course: 'ΠΡΩΤΕΣ ΒΟΗΘΕΙΕΣ', type: 'lab' }),
+    ]);
+  });
+
   it('places each day column on the right weekday', () => {
     const classes = parseTimetableGrid([
       table([
