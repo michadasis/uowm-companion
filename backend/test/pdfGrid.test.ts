@@ -182,6 +182,72 @@ describe('gridBlocks', () => {
   });
 });
 
+describe('gridBlocks with the boxes a sheet draws round its classes', () => {
+  // Hourly rows 30 apart, & a box over the first two on Monday: the class's
+  // text is centred in it, over the line between the rows (Informatics').
+  const hours = [
+    ...days.map((day, index) => piece(day, 120 + index * 150, 510)),
+    piece('11:00–12:00', 40, 476),
+    piece('12:00–13:00', 40, 446),
+    piece('13:00–14:00', 40, 416),
+  ];
+  const box = { x0: 75, y0: 432, x1: 205, y1: 490 };
+  const tableOf = (blocks: Block[]) =>
+    blocks.find((block) => block.type === 'table') as Extract<Block, { type: 'table' }>;
+  const cell = (table: Extract<Block, { type: 'table' }>, row: number, col: number) =>
+    table.rows[row]![col]!.map((run) => run.text).join('');
+
+  it('keeps a class’s text together in the first row its box covers, & how many rows that is', () => {
+    const table = tableOf(
+      gridBlocks(
+        [
+          ...hours,
+          piece('Πιθανότητες-Στατιστική', 100, 464, 90),
+          piece('Γ. Βασιλειάδης', 110, 452, 60),
+          piece('Αμφιθέατρο 2', 110, 440, 60),
+        ],
+        [box],
+      )!,
+    );
+    expect(cell(table, 1, 1)).toBe('Πιθανότητες-Στατιστική\nΓ. Βασιλειάδης\nΑμφιθέατρο 2');
+    expect(cell(table, 2, 1)).toBe('');
+    expect(table.spans).toEqual([{ row: 1, col: 1, rows: 2, cols: 1 }]);
+    expect(parseTimetableGrid([table])).toEqual([
+      expect.objectContaining({
+        course: 'Πιθανότητες-Στατιστική',
+        day: 1,
+        startTime: '11:00',
+        endTime: '13:00',
+        teacher: 'Γ. Βασιλειάδης',
+        room: 'Αμφιθέατρο 2',
+      }),
+    ]);
+  });
+
+  it('keeps one copy of a class a sheet prints again in every hour of its box', () => {
+    const table = tableOf(
+      gridBlocks(
+        [...hours, piece('Ρομποτική (Θ)', 110, 478, 60), piece('Ρομποτική (Θ)', 110, 448, 60)],
+        [box],
+      )!,
+    );
+    expect(cell(table, 1, 1)).toBe('Ρομποτική (Θ)');
+  });
+
+  it('reads a page with no boxes as before', () => {
+    const table = tableOf(
+      gridBlocks([
+        ...hours,
+        piece('Πιθανότητες-Στατιστική', 100, 464, 90),
+        piece('Γ. Βασιλειάδης', 110, 452, 60),
+      ])!,
+    );
+    expect(table.spans).toBeUndefined();
+    expect(cell(table, 1, 1)).toBe('Πιθανότητες-Στατιστική');
+    expect(cell(table, 2, 1)).toBe('Γ. Βασιλειάδης');
+  });
+});
+
 describe('listBlocks', () => {
   // ΕΞΑΜΗΝΟ · ΗΜΕΡΑ · ΩΡΑ · ΜΑΘΗΜΑ · ΚΑΘΗΓΗΤΗΣ · ΑΙΘΟΥΣΑ, with a semester & a
   // day each written once in a cell merged over the rows they cover, & not

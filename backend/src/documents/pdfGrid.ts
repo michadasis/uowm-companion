@@ -8,6 +8,14 @@ export interface PositionedText {
   width: number;
 }
 
+/** A filled box drawn on a PDF page, in the same space as its text. */
+export interface PageBox {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
 /**
  * The same piece on the page as read: `across` grows left to right along a
  * row, `down` grows top to bottom. A page laid out sideways keeps its days
@@ -79,7 +87,12 @@ function groupBy<T>(items: T[], key: (item: T) => number, tolerance: number): T[
  * the page is turned: days side by side along y (a page printed upright) or
  * along x (one printed sideways).
  */
-function orient(items: PositionedText[]): { placed: Placed[]; headerDown: number } | null {
+function orient(items: PositionedText[]): {
+  placed: Placed[];
+  headerDown: number;
+  /** Where a point of the page falls, turned the same way as the text. */
+  toPlaced: (x: number, y: number) => { across: number; down: number };
+} | null {
   const days = items.filter((item) => weekdayOf(item.text) !== undefined);
   for (const axis of ['y', 'x'] as const) {
     for (const row of groupBy(days, (item) => item[axis], lineTolerance)) {
@@ -100,7 +113,11 @@ function orient(items: PositionedText[]): { placed: Placed[]; headerDown: number
         down: item[axis] * downSign,
         width: item.width,
       }));
-      return { placed, headerDown: row[0]![axis] * downSign };
+      const toPlaced = (x: number, y: number) => {
+        const point = { x, y };
+        return { across: point[along] * acrossSign, down: point[axis] * downSign };
+      };
+      return { placed, headerDown: row[0]![axis] * downSign, toPlaced };
     }
   }
   return null;
@@ -273,11 +290,17 @@ const isTime = (text: string): boolean => timeOfDay.test(text) || hourRange.test
  * cell its position puts it in. The result is a table with the weekday header
  * the grid parser reads, preceded by the lines above it (a title naming the
  * semester, say). A page with no such grid gives null & is read as text.
+ *
+ * A sheet that draws a box round each class, as tall as the hours it runs
+ * (Informatics'), centres its text in the box, over the line between two
+ * rows; by position alone the title falls in one row & the teacher & room in
+ * the next. The boxes put a class's text back together, in the first row its
+ * box covers, & the table records how many rows that is.
  */
-export function gridBlocks(items: PositionedText[]): Block[] | null {
+export function gridBlocks(items: PositionedText[], boxes: PageBox[] = []): Block[] | null {
   const oriented = orient(items.filter((item) => item.text.trim()));
   if (!oriented) return null;
-  const { placed, headerDown } = oriented;
+  const { placed, headerDown, toPlaced } = oriented;
 
   const headerLine = placed
     .filter((piece) => Math.abs(piece.down - headerDown) <= lineTolerance)
@@ -351,8 +374,59 @@ export function gridBlocks(items: PositionedText[]): Block[] | null {
     return start && next ? `${pad(start)} - ${pad(next)}` : row.text;
   });
 
+  // A class's box: about a column wide & most of a row tall at least, below
+  // the header, over the times of the rows it covers. Smaller boxes behind
+  // single lines, rules & the table's own background are none.
+  const dayGaps = centres
+    .slice(1)
+    .map((centre, index) => centre - centres[index]!)
+    .filter((gap) => gap > 0)
+    .sort((a, b) => a - b);
+  const columnWidth = dayGaps[Math.floor(dayGaps.length / 2)] ?? firstGap;
+  const classBoxes = boxes
+    .map((box) => {
+      const a = toPlaced(box.x0, box.y0);
+      const b = toPlaced(box.x1, box.y1);
+      const left = Math.min(a.across, b.across);
+      const right = Math.max(a.across, b.across);
+      const top = Math.min(a.down, b.down);
+      const bottom = Math.max(a.down, b.down);
+      const covered = rowsAt.flatMap((row, index) =>
+        row.down >= top && row.down <= bottom ? [index] : [],
+      );
+      const column = columnOf({ text: '', across: left, down: top, width: right - left });
+      return { left, right, top, bottom, column, first: covered[0], last: covered.at(-1) };
+    })
+    .filter(
+      (box) =>
+        box.first !== undefined &&
+        box.column > 0 &&
+        box.top > headerDown &&
+        box.right - box.left >= columnWidth * 0.5 &&
+        box.right - box.left <= columnWidth * 1.3 &&
+        box.bottom - box.top >= typicalGap * 0.6 &&
+        box.last! - box.first < 6,
+    );
+  // The tallest box a piece sits in, in its own column.
+  const boxOf = (piece: Placed, column: number) =>
+    classBoxes
+      .filter((box) => {
+        const centre = piece.across + piece.width / 2;
+        return (
+          box.column === column &&
+          centre >= box.left &&
+          centre <= box.right &&
+          piece.down >= box.top &&
+          piece.down <= box.bottom
+        );
+      })
+      .sort((a, b) => b.last! - b.first! - (a.last! - a.first!))[0];
+  const spans = new Map<string, { row: number; col: number; rows: number; cols: number }>();
+
   const cells: Placed[][][] = rowsAt.map(() => header.map(() => []));
   const after: Placed[] = [];
+  // What each box holds, & the row each piece's position alone puts it in.
+  const inBox = new Map<(typeof classBoxes)[number], { piece: Placed; row: number }[]>();
   for (const piece of below) {
     const column = columnOf(piece);
     if (piece.down >= end) {
@@ -367,7 +441,31 @@ export function gridBlocks(items: PositionedText[]): Block[] | null {
     rowsAt.forEach((_, index) => {
       if (piece.down >= startOf(index)) row = index;
     });
-    cells[row]![column - 1]!.push(piece);
+    const box = boxOf(piece, column);
+    if (box) inBox.set(box, [...(inBox.get(box) ?? []), { piece, row }]);
+    else cells[row]![column - 1]!.push(piece);
+  }
+
+  for (const [box, held] of inBox) {
+    // A sheet that prints a class again in every hour of its box (ECE's)
+    // has the same text in each row: once is the class.
+    const byRow = new Map<number, Placed[]>();
+    for (const { piece, row } of held) byRow.set(row, [...(byRow.get(row) ?? []), piece]);
+    const texts = new Set([...byRow.values()].map((pieces) => cellText(pieces)));
+    const pieces =
+      byRow.size > 1 && texts.size === 1
+        ? byRow.get(Math.min(...byRow.keys()))!
+        : held.map(({ piece }) => piece);
+    cells[box.first!]![box.column - 1]!.push(...pieces);
+    // Row 0 of the table is the header the parser looks for.
+    if (box.last! > box.first!) {
+      spans.set(`${box.first}:${box.column}`, {
+        row: box.first! + 1,
+        col: box.column,
+        rows: box.last! - box.first! + 1,
+        cols: 1,
+      });
+    }
   }
 
   const asInline = (text: string): Inline => (text ? [{ text }] : []);
@@ -381,6 +479,7 @@ export function gridBlocks(items: PositionedText[]): Block[] | null {
         ...row.map((cell) => asInline(cellText(cell))),
       ]),
     ],
+    ...(spans.size ? { spans: [...spans.values()] } : {}),
   };
 
   const above = placed.filter((piece) => piece.down < headerDown - lineTolerance);

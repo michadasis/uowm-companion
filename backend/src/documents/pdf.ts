@@ -1,11 +1,11 @@
 // unpdf ships a serverless build of pdfjs that needs no native canvas or DOM
 // shims, so PDF text extraction runs the same locally & on Vercel.
-import { getDocumentProxy } from 'unpdf';
+import { getDocumentProxy, getResolvedPDFJS } from 'unpdf';
 
 import type { Block } from '../content/blocks.js';
 
 import { gridBlocks, listBlocks } from './pdfGrid.js';
-import type { ListLayout, PositionedText } from './pdfGrid.js';
+import type { ListLayout, PageBox, PositionedText } from './pdfGrid.js';
 
 interface Line {
   text: string;
@@ -46,7 +46,7 @@ export async function pdfToBlocks(data: Uint8Array): Promise<Block[]> {
     // reads as text.
     const list = listBlocks(positioned, layout);
     layout = list?.layout;
-    const grid = list?.blocks ?? gridBlocks(positioned);
+    const grid = list?.blocks ?? gridBlocks(positioned, await filledBoxes(page));
     if (grid) {
       if (pageNumber > 1) blocks.push({ type: 'divider' });
       blocks.push(...grid);
@@ -79,6 +79,55 @@ export async function pdfToBlocks(data: Uint8Array): Promise<Block[]> {
   }
 
   return blocks;
+}
+
+type Matrix = [number, number, number, number, number, number];
+
+const multiply = (a: Matrix, b: Matrix): Matrix => [
+  a[0] * b[0] + a[2] * b[1],
+  a[1] * b[0] + a[3] * b[1],
+  a[0] * b[2] + a[2] * b[3],
+  a[1] * b[2] + a[3] * b[3],
+  a[0] * b[4] + a[2] * b[5] + a[4],
+  a[1] * b[4] + a[3] * b[5] + a[5],
+];
+
+/**
+ * The boxes filled on a page, in the page's space as its text is: the shapes
+ * a timetable draws round its classes. Each filled path's bounds, carried
+ * through the transforms in force where it is drawn.
+ */
+async function filledBoxes(page: {
+  getOperatorList: () => Promise<{ fnArray: number[]; argsArray: unknown[][] }>;
+}): Promise<PageBox[]> {
+  const { OPS } = await getResolvedPDFJS();
+  const fills = new Set<number>([OPS.fill, OPS.eoFill, OPS.fillStroke, OPS.eoFillStroke]);
+  const { fnArray, argsArray } = await page.getOperatorList();
+  const boxes: PageBox[] = [];
+  let ctm: Matrix = [1, 0, 0, 1, 0, 0];
+  const saved: Matrix[] = [];
+  fnArray.forEach((fn, index) => {
+    const args = argsArray[index]!;
+    if (fn === OPS.save) saved.push(ctm);
+    else if (fn === OPS.restore) ctm = saved.pop() ?? ctm;
+    else if (fn === OPS.transform) ctm = multiply(ctm, args as Matrix);
+    else if (fn === OPS.constructPath && fills.has(args[0] as number)) {
+      // The path's bounds, as the operator list gives them: min x, min y, max x, max y.
+      const bounds = args[2] as ArrayLike<number> | null;
+      if (!bounds || bounds.length < 4) return;
+      const corners = [
+        [bounds[0]!, bounds[1]!],
+        [bounds[2]!, bounds[3]!],
+      ].map(([x, y]) => [ctm[0] * x! + ctm[2] * y! + ctm[4], ctm[1] * x! + ctm[3] * y! + ctm[5]]);
+      boxes.push({
+        x0: Math.min(corners[0]![0]!, corners[1]![0]!),
+        y0: Math.min(corners[0]![1]!, corners[1]![1]!),
+        x1: Math.max(corners[0]![0]!, corners[1]![0]!),
+        y1: Math.max(corners[0]![1]!, corners[1]![1]!),
+      });
+    }
+  });
+  return boxes;
 }
 
 /** Joins lines into paragraphs: a gap taller than a line starts a new one. */
