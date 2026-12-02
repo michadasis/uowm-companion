@@ -23,7 +23,7 @@ const applicationId = `io.github.michadasis.uowmcompanion${idSuffix[variant]}`;
 const config: ExpoConfig = {
   name: names[variant],
   slug: 'uowm-companion',
-  version: '1.2.0',
+  version: '1.3.0',
   scheme: 'uowmcompanion',
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
@@ -31,7 +31,7 @@ const config: ExpoConfig = {
   android: {
     package: applicationId,
     // Raised with every release, so a phone takes the new APK as an update.
-    versionCode: 4,
+    versionCode: 5,
     adaptiveIcon: {
       backgroundColor: '#1F1B16',
       foregroundImage: './assets/adaptive-icon-foreground.png',
