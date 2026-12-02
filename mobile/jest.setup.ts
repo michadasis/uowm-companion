@@ -1,4 +1,12 @@
+import 'react-native-gesture-handler/jestSetup';
 import { setUpTests } from 'react-native-reanimated';
+
+// Gesture handler hands its gestures' UI runtime to Reanimated on start-up,
+// which Worklets refuses outside a device; the tests run gestures without it.
+jest.mock('react-native-worklets', () => ({
+  ...jest.requireActual<object>('react-native-worklets'),
+  getUIRuntimeHolder: () => ({}),
+}));
 
 setUpTests();
 
