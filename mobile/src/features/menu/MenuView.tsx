@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -16,11 +16,12 @@ import {
   useTheme,
 } from '@/design';
 import type { IconName } from '@/design';
-import { weekDates } from '@/features/calendar/status';
+import { addDays, isoDay, weekDates } from '@/features/calendar/status';
 import { useCalendar } from '@/features/calendar/useCalendar';
 import type { Language } from '@/features/settings/store';
 
 import { daysForDate } from './cycle';
+import { DaySwiper } from './DaySwiper';
 import { dayLabel } from './format';
 import { closureMessage, closureOn } from './closure';
 import { mealFor } from './hours';
@@ -28,6 +29,9 @@ import type { Course, MealKind, Meal, MenuDay, MenuItem } from './schema';
 import { courses } from './schema';
 import { todayName, useMenu } from './useMenu';
 import { isNetworkError } from '@/lib/api';
+
+// A day the restaurant serves nothing on.
+const noMeal: Meal = { first: [], main: [], extra: [] };
 
 function itemText(item: MenuItem, language: Language): string {
   return language === 'en' ? item.en || item.el : item.el;
@@ -50,16 +54,6 @@ const breakfastIcons: Record<string, IconName> = {
   spreads: 'spread',
   breads: 'bread',
   staples: 'egg',
-};
-
-const weekdayOf: Record<string, number> = {
-  monday: 1,
-  tuesday: 2,
-  wednesday: 3,
-  thursday: 4,
-  friday: 5,
-  saturday: 6,
-  sunday: 7,
 };
 
 interface Section {
@@ -196,18 +190,22 @@ export function MenuView({ now = new Date(), city = null }: MenuViewProps) {
   // No network at all, or a request that tried & could not get through.
   const offline = fetchStatus === 'paused' || isNetworkError(error);
 
-  const days = data ? daysForDate(data, now) : [];
-  const defaultDay = days.find((d) => d.day === todayName(now))?.day ?? days[0]?.day;
-  const [day, setDay] = useState<string | undefined>(undefined);
+  // The day being looked at; it opens on today.
+  const [shown, setShown] = useState(() => addDays(now, 0));
   // Opens on the meal being served, or the next one.
   const [meal, setMeal] = useState<MealKind>(() => mealFor(now));
-  const selectedDay = day ?? defaultDay;
-  const activeDay: MenuDay | undefined = days.find((d) => d.day === selectedDay);
-  const dates = weekDates(now, false);
+  const days = data ? daysForDate(data, shown) : [];
+  const activeDay: MenuDay | undefined = days.find((d) => d.day === todayName(shown));
+  const dates = weekDates(shown, false);
+  // Back as far as this week's Monday; on into the weeks after it when the
+  // menu has them all, else to this week's Sunday.
+  const firstDay = isoDay(weekDates(now, false).get(1)!);
+  const canPrevious = isoDay(shown) > firstDay;
+  const canNext =
+    (data?.weeks !== undefined && data.cycleAnchor !== undefined) || shown.getDay() !== 0;
+  const step = useCallback((by: 1 | -1) => setShown((day) => addDays(day, by)), []);
   // Whether the restaurant may be closed on the day being looked at.
-  const closure = calendar
-    ? closureOn(calendar, dates.get(weekdayOf[selectedDay ?? ''] ?? 0) ?? now, city)
-    : null;
+  const closure = calendar ? closureOn(calendar, shown, city) : null;
   const notice = closure ? closureMessage(closure, t) : null;
 
   const header = (
@@ -239,7 +237,7 @@ export function MenuView({ now = new Date(), city = null }: MenuViewProps) {
     );
   }
 
-  if (days.length === 0) {
+  if (data.days.length === 0 && !data.weeks?.some((week) => week.days.length > 0)) {
     return (
       <StateView
         kind="empty"
@@ -275,20 +273,26 @@ export function MenuView({ now = new Date(), city = null }: MenuViewProps) {
       ) : (
         <>
           <View style={styles.days}>
-            {days.map((d) => (
-              <DayStripButton
-                key={d.day}
-                label={dayLabel(d.day, language, 'short')}
-                date={dates.get(weekdayOf[d.day] ?? 0)}
-                selected={d.day === selectedDay}
-                today={d.day === todayName(now)}
-                fill
-                onPress={() => setDay(d.day)}
-                testID={`menu-day-${d.day}`}
-              />
-            ))}
+            {[...dates.values()].map((date) => {
+              const name = todayName(date);
+              return (
+                <DayStripButton
+                  key={name}
+                  label={dayLabel(name, language, 'short')}
+                  date={date}
+                  selected={isoDay(date) === isoDay(shown)}
+                  today={isoDay(date) === isoDay(now)}
+                  off={!days.some((d) => d.day === name)}
+                  fill
+                  onPress={() => setShown(date)}
+                  testID={`menu-day-${name}`}
+                />
+              );
+            })}
           </View>
-          {activeDay ? <MealCourses meal={activeDay[meal]} language={language} /> : null}
+          <DaySwiper onStep={step} canNext={canNext} canPrevious={canPrevious}>
+            <MealCourses meal={activeDay?.[meal] ?? noMeal} language={language} />
+          </DaySwiper>
         </>
       )}
     </ScrollView>

@@ -1,6 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { act, render, screen, userEvent } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { GestureHandlerRootView, State } from 'react-native-gesture-handler';
+import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 
 import '@/i18n';
 import * as api from '@/lib/api';
@@ -51,7 +53,9 @@ const menu: MenuResponse = {
 function renderMenu(now = new Date(2026, 10, 23, 13)) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    <GestureHandlerRootView>
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    </GestureHandlerRootView>
   );
   return render(<MenuView now={now} />, { wrapper });
 }
@@ -180,6 +184,69 @@ describe('MenuView', () => {
       await screen.findByText('Μοσχαράκι κοκκινιστό');
 
       expect(screen.queryByTestId('menu-closure')).toBeNull();
+    });
+  });
+
+  describe('swiping the day', () => {
+    const none = { first: [], main: [], extra: [] };
+    const lunch = (main: string) => ({ ...none, main: [{ el: main, en: main }] });
+    const cycle = {
+      ...menu,
+      weeks: [
+        { week: 1, days: [{ day: 'monday', lunch: lunch('Φακές'), dinner: none }] },
+        {
+          week: 2,
+          days: [
+            { day: 'monday', lunch: lunch('Φασολάδα'), dinner: none },
+            { day: 'tuesday', lunch: lunch('Γεμιστά'), dinner: none },
+            { day: 'sunday', lunch: lunch('Μουσακάς'), dinner: none },
+          ],
+        },
+      ],
+      cycleAnchor: '2025-09-08',
+    } satisfies MenuResponse;
+
+    // A finger dragged across the card, left (-) or right (+).
+    const swipe = (dx: number) =>
+      fireGestureHandler(getByGestureTestId('menu-day-swipe'), [
+        { state: State.BEGAN, translationX: 0 },
+        { state: State.ACTIVE, translationX: dx / 2 },
+        { state: State.ACTIVE, translationX: dx, velocityX: dx * 5 },
+        { state: State.END, translationX: dx, velocityX: dx * 5 },
+      ]);
+
+    it('swipes left to the next day', async () => {
+      serve(cycle);
+      // Monday 23 November 2026 at 13:00, week 2 of the cycle.
+      await renderMenu(new Date(2026, 10, 23, 13));
+      await screen.findByText('Φασολάδα');
+
+      await act(() => swipe(-300));
+
+      expect(await screen.findByText('Γεμιστά')).toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: 'Τρί 24', selected: true })).toBeOnTheScreen();
+    });
+
+    it('carries on from Sunday into the next week, & its menu', async () => {
+      serve(cycle);
+      await renderMenu(new Date(2026, 10, 29, 13));
+      await screen.findByText('Μουσακάς');
+
+      await act(() => swipe(-300));
+
+      expect(await screen.findByText('Φακές')).toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: 'Δευ 30', selected: true })).toBeOnTheScreen();
+    });
+
+    it('goes back no further than this week’s Monday', async () => {
+      serve(cycle);
+      await renderMenu(new Date(2026, 10, 23, 13));
+      await screen.findByText('Φασολάδα');
+
+      await act(() => swipe(300));
+
+      expect(screen.getByText('Φασολάδα')).toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: 'Δευ 23', selected: true })).toBeOnTheScreen();
     });
   });
 });
