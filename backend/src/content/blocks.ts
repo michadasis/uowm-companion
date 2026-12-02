@@ -58,6 +58,24 @@ export interface TableBlock {
   /** The header row, or null when the table has no header. */
   header: Inline[] | null;
   rows: Inline[][];
+  /**
+   * The cells merged across rows or columns. The places a merged cell covers
+   * past its first are left empty in `rows`, so every cell stays in its own
+   * column; this says how far each one reaches.
+   */
+  spans?: CellSpan[];
+}
+
+/**
+ * A cell merged across rows or columns: where it starts, counting the
+ * header (when there is one) as row 0 & the rows after it, & how many rows &
+ * columns it covers.
+ */
+export interface CellSpan {
+  row: number;
+  col: number;
+  rows: number;
+  cols: number;
 }
 
 export interface DividerBlock {

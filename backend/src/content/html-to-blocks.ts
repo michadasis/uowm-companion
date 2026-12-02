@@ -160,21 +160,66 @@ function cellInline(cell: Element, baseUrl: string): Inline {
   return normalise(runs);
 }
 
+const spanOf = (cell: Element, name: 'rowspan' | 'colspan'): number =>
+  Math.max(1, Number.parseInt(cell.attribs[name] ?? '1', 10) || 1);
+
+/**
+ * A table as a grid: each cell in the column it sits in, the places a merged
+ * cell covers left empty & the merge kept in `spans`. Without this a row under
+ * a cell merged down from above is a cell short, & everything after the gap
+ * slides a column to the left, onto the wrong day of a timetable.
+ */
 function pushTable(node: Element, out: Block[], baseUrl: string) {
-  const rows: Inline[][] = [];
-  let header: Inline[] | null = null;
+  const grid: { cells: Inline[]; header: boolean }[] = [];
+  const merged: { row: (typeof grid)[number]; col: number; rows: number; cols: number }[] = [];
+  // The column -> rows still covered by a cell merged down from above.
+  const coveredFor = new Map<number, number>();
 
   for (const tr of descendantElements(node, 'tr')) {
-    const cells = childElements(tr, 'td', 'th').map((cell) => cellInline(cell, baseUrl));
-    if (!cells.length) continue;
-    const allHeaderCells = childElements(tr, 'td', 'th').every(
-      (cell) => cell.name.toLowerCase() === 'th',
-    );
-    if (header === null && allHeaderCells) header = cells;
-    else rows.push(cells);
+    const sources = childElements(tr, 'td', 'th');
+    if (!sources.length && coveredFor.size === 0) continue;
+    const row = { cells: [] as Inline[], header: false };
+    const covered = new Set(coveredFor.keys());
+    let col = 0;
+    const skipCovered = () => {
+      while (covered.has(col)) row.cells[col++] = [];
+    };
+    for (const source of sources) {
+      skipCovered();
+      const rows = spanOf(source, 'rowspan');
+      const cols = spanOf(source, 'colspan');
+      row.cells[col] = cellInline(source, baseUrl);
+      for (let extra = 1; extra < cols; extra++) row.cells[col + extra] = [];
+      if (rows > 1 || cols > 1) merged.push({ row, col, rows, cols });
+      if (rows > 1) for (let c = col; c < col + cols; c++) coveredFor.set(c, rows);
+      col += cols;
+    }
+    // Columns covered from above past the row's last cell.
+    for (const c of covered) if (c >= col) row.cells[c] = [];
+    for (let c = 0; c < row.cells.length; c++) row.cells[c] ??= [];
+    // One row less for every cell merged down, its own row included.
+    for (const [c, left] of coveredFor) {
+      if (left <= 1) coveredFor.delete(c);
+      else coveredFor.set(c, left - 1);
+    }
+    row.header = sources.length > 0 && sources.every((cell) => cell.name.toLowerCase() === 'th');
+    grid.push(row);
   }
 
-  if (header || rows.length) out.push({ type: 'table', header, rows });
+  const headerRow = grid.find((row) => row.header) ?? null;
+  const ordered = headerRow ? [headerRow, ...grid.filter((row) => row !== headerRow)] : grid;
+  const spans = merged.map(({ row, col, rows, cols }) => ({
+    row: ordered.indexOf(row),
+    col,
+    rows,
+    cols,
+  }));
+
+  const header = headerRow?.cells ?? null;
+  const rows = grid.filter((row) => row !== headerRow).map((row) => row.cells);
+  if (header || rows.length) {
+    out.push({ type: 'table', header, rows, ...(spans.length ? { spans } : {}) });
+  }
 }
 
 function pushFigure(node: Element, out: Block[], baseUrl: string) {

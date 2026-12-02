@@ -109,6 +109,45 @@ describe('htmlToBlocks', () => {
     });
   });
 
+  it('keeps every cell in its column under a cell merged down or across', () => {
+    // A two-hour class merged over two rows on Tuesday, & a row under it a cell
+    // short; a heading merged across two columns.
+    const blocks = convert(
+      '<table>' +
+        '<tr><td colspan="2">Δευτέρα</td><td>Τρίτη</td></tr>' +
+        '<tr><td>09:00</td><td rowspan="2">Φυσική</td><td>Ηλεκτρονική</td></tr>' +
+        '<tr><td>10:00</td><td>Χημεία</td></tr>' +
+        '</table>',
+    );
+    expect(blocks[0]).toEqual({
+      type: 'table',
+      header: null,
+      rows: [
+        [[{ text: 'Δευτέρα' }], [], [{ text: 'Τρίτη' }]],
+        [[{ text: '09:00' }], [{ text: 'Φυσική' }], [{ text: 'Ηλεκτρονική' }]],
+        [[{ text: '10:00' }], [], [{ text: 'Χημεία' }]],
+      ],
+      spans: [
+        { row: 0, col: 0, rows: 1, cols: 2 },
+        { row: 1, col: 1, rows: 2, cols: 1 },
+      ],
+    });
+  });
+
+  it('keeps a row that cells merged from above cover entirely', () => {
+    const blocks = convert(
+      '<table><tr><td rowspan="2">α</td><td rowspan="2">β</td></tr><tr></tr>' +
+        '<tr><td>γ</td><td>δ</td></tr></table>',
+    );
+    expect(blocks[0]).toMatchObject({
+      rows: [
+        [[{ text: 'α' }], [{ text: 'β' }]],
+        [[], []],
+        [[{ text: 'γ' }], [{ text: 'δ' }]],
+      ],
+    });
+  });
+
   it('lifts a standalone document link into an attachment block', () => {
     const html = '<p><a href="/wp-content/uploads/2026/01/Exams.docx">Πρόγραμμα Εξετάσεων</a></p>';
     expect(convert(html)).toEqual([
