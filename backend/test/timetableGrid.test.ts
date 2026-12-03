@@ -100,6 +100,31 @@ describe('parseTimetableGrid', () => {
     ]);
   });
 
+  it('leaves a note on how a class is taught out of its title', () => {
+    const classes = parseTimetableGrid([
+      semester('Α΄'),
+      table([
+        header,
+        [
+          time('17:00 – 18:00'),
+          [],
+          [run('Εισαγωγή στην Παιδαγωγική\nΣυνδιδασκαλία με Τμήμα Μαθηματικών\nΑ. Κατσικάς\nΒ2')],
+          [],
+          [],
+          [],
+        ],
+      ]),
+    ]);
+
+    expect(classes).toEqual([
+      expect.objectContaining({
+        course: 'Εισαγωγή στην Παιδαγωγική',
+        teacher: 'Α. Κατσικάς',
+        room: 'Β2',
+      }),
+    ]);
+  });
+
   it('reads a tutorial named on its own line, joint teachers & a title broken at a hyphen', () => {
     const lines = (text: string): Inline => [run(text)];
     const classes = parseTimetableGrid([

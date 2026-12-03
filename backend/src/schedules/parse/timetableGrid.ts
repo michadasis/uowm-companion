@@ -78,6 +78,10 @@ const codeMark = /\(\s*[Α-ΩA-Z]{0,3}\s?-?\d{3,4}[Α-ΩA-Z]?\s*\)$/u;
 // "ΕΠΙΚΟΥΡΙΑ ΥΠΟΨΗΦΙΑΣ ΔΙΔΑΚΤΟΡΑ".
 const postNote = /υποτροφ|ακαδημαικ|εμπειρι|επικουρ|υποψηφ|διδακτορ/u;
 
+// A note on how a class is taught, on a line of its own under the title:
+// "Συνδιδασκαλία με Τμήμα Μαθηματικών". No part of the course's name.
+const classNote = /^συνδιδασκαλια/u;
+
 // A line saying only what kind of class it is, as a column of its own prints it.
 const kindLine = /^(?:\(?(?:θ|ε|θ\s*[,/]\s*ε)\)?|-?εργ\.?|απ)$/u;
 
@@ -473,7 +477,7 @@ function splitByLines(cell: Inline): {
     if (index > 0 && (kindLine.test(folded) || kindWord.test(line))) return 'kind';
     if (roomLine(line) || listedRooms.has(line) || labRooms.has(line)) return 'room';
     if (index > 0 && groupLine.test(folded)) return 'group';
-    if (index > 0 && postNote.test(folded)) return 'note';
+    if (index > 0 && (postNote.test(folded) || classNote.test(folded))) return 'note';
     if (index > 0 && surelyTeacher(line, capitalCourse)) return 'teacher';
     // "Γ. Ψαραδάκης" over the title, as a sheet may set it.
     if (index === 0 && all.length > 1 && surelyTeacher(line, false)) {
