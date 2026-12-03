@@ -1127,7 +1127,8 @@ export function parseTimetableGrid(blocks: Block[]): ClassSession[] {
     };
 
     // The class last placed in each column, & the slot it ended in.
-    const last = new Map<number, { session: ClassSession; slot: number }>();
+    // `drawn`: its cell was drawn over several rows, as long as the class runs.
+    const last = new Map<number, { session: ClassSession; slot: number; drawn?: boolean }>();
     // The last teacher or room each labelled column gave, for a ditto under it.
     const lastInColumn = new Map<number, string>();
     let slot = 0;
@@ -1227,10 +1228,14 @@ export function parseTimetableGrid(blocks: Block[]): ClassSession[] {
         for (const part of stackedParts(cell)) {
           const session = parseCell(part, day, pad(time[1]!), pad(time[2]!), semester, track);
           if (!session) continue;
-          // The same course in the next slot is the same class running on.
+          // The same course in the next slot is the same class running on,
+          // unless the sheet drew either as a cell over its own hours: two
+          // boxes one after the other are two sessions, as it sets them.
           if (
             above &&
             above.slot === slot - 1 &&
+            !above.drawn &&
+            !reach &&
             (sameTitle(above.session.course, session.course) ||
               fragmentOf(session, above.session) ||
               fragmentOf(above.session, session)) &&
@@ -1245,8 +1250,8 @@ export function parseTimetableGrid(blocks: Block[]): ClassSession[] {
               above.session.course = session.course;
             }
             above.session.teacher ??= session.teacher;
-            above.session.endTime = reach?.end ?? session.endTime;
-            above.slot = slot + (reach?.slots ?? 0);
+            above.session.endTime = session.endTime;
+            above.slot = slot;
             if (!above.session.room && session.room) above.session.room = session.room;
             inRow.set(day, above.session);
             inColumn.set(col, above.session);
@@ -1271,7 +1276,7 @@ export function parseTimetableGrid(blocks: Block[]): ClassSession[] {
           }
           if (reach) session.endTime = reach.end;
           classes.push(session);
-          last.set(col, { session, slot: slot + (reach?.slots ?? 0) });
+          last.set(col, { session, slot: slot + (reach?.slots ?? 0), drawn: reach !== undefined });
           inRow.set(day, session);
           inColumn.set(col, session);
         }

@@ -100,6 +100,47 @@ describe('parseTimetableGrid', () => {
     ]);
   });
 
+  it('keeps two cells of one course drawn one after the other as two sessions', () => {
+    // Ηλεκτρονική 09:00–11:00 & again 11:00–13:00, each a cell over two hours.
+    const electronics = () => classCell('Ηλεκτρονική', 'Δ. Φωτιάδης', 'Μεγ. Αμφιθέατρο');
+    const classes = parseTimetableGrid([
+      semester('Α΄'),
+      {
+        type: 'table',
+        header: null,
+        rows: [
+          header,
+          [time('09:00 – 10:00'), [], electronics(), [], [], []],
+          [time('10:00 – 11:00'), [], [], [], [], []],
+          [time('11:00 – 12:00'), [], electronics(), [], [], []],
+          [time('12:00 – 13:00'), [], [], [], [], []],
+        ],
+        spans: [
+          { row: 1, col: 2, rows: 2, cols: 1 },
+          { row: 3, col: 2, rows: 2, cols: 1 },
+        ],
+      },
+    ]);
+
+    expect(classes.map((c) => `${c.startTime}-${c.endTime}`)).toEqual([
+      '09:00-11:00',
+      '11:00-13:00',
+    ]);
+  });
+
+  it('still joins a course a sheet prints again in each hour, one cell an hour', () => {
+    const classes = parseTimetableGrid([
+      semester('Α΄'),
+      table([
+        header,
+        [time('09:00 – 10:00'), [], classCell('Ηλεκτρονική', 'Δ. Φωτιάδης', 'Μ1'), [], [], []],
+        [time('10:00 – 11:00'), [], classCell('Ηλεκτρονική', 'Δ. Φωτιάδης', 'Μ1'), [], [], []],
+      ]),
+    ]);
+
+    expect(classes.map((c) => `${c.startTime}-${c.endTime}`)).toEqual(['09:00-11:00']);
+  });
+
   it('leaves a note on how a class is taught out of its title', () => {
     const classes = parseTimetableGrid([
       semester('Α΄'),
