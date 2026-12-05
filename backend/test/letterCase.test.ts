@@ -84,6 +84,7 @@ describe('recasing text written in capitals', () => {
         // Spelt as the teachers' departments' sites spell them.
         'ΣΤΑΥΡΟΥ ΚΥΡΙΑΚΗ',
         'ΖΑΡΑΛΗΣ/ΣΙΣΤΑΝΗΣ',
+        'ΚΟΡΑΣ-ΚΑΡΑΣΑ ΜΑΡΙΟ-ΜΠΡΟΥΝΟ',
         // Initials, & a surname no rule or site tells the stress of.
         'ΤΑΒ',
         'ΜΠΑΛΤΖΗ',
@@ -97,6 +98,7 @@ describe('recasing text written in capitals', () => {
       'Γεωργιάδου Τρ.',
       'Σταύρου Κυριακή',
       'Ζαραλής/Σιστάνης',
+      'Κόρας-Καράσα Μάριο-Μπρούνο',
       'ΤΑΒ',
       'ΜΠΑΛΤΖΗ',
     ]);

@@ -1,6 +1,6 @@
 // Writes src/greek/names.ts: how each teacher's names are spelt on their
 // department's own site, for the names the schedules write in capitals
-// ("ΖΑΡΑΛΗΣ" -> "Ζαραλής"). Every name in the live timetables & exam
+// ("ΖΑΡΑΛΗΣ" -> "Ζαραλής"). Every name in the timetables & exam
 // schedules is searched for on its department's WordPress site, whose search
 // ignores accents; the spelling the site uses most is kept. Run again when
 // the teachers change:
@@ -11,8 +11,8 @@ import { writeFileSync } from 'node:fs';
 
 import { keyOf } from '../src/greek/fold.js';
 import { departments } from '../src/registry/departments.js';
-
-const api = 'https://uowm-companion-backend.vercel.app/api';
+import type { Department } from '../src/registry/index.js';
+import { fetchSchedule } from '../src/schedules/fetch.js';
 
 interface Item {
   teacher?: string;
@@ -28,15 +28,17 @@ async function json(url: string): Promise<unknown> {
   }
 }
 
-/** The Greek words of a department's teachers, three letters or more, by key. */
-async function teacherWords(dept: string): Promise<Map<string, string>> {
+/**
+ * The Greek words of a department's teachers, three letters or more, by key.
+ * The schedules are read by this code as it is now, not the live API, so a
+ * change to how teachers are read (codes written out by a key) is seen here
+ * before it is deployed.
+ */
+async function teacherWords(department: Department): Promise<Map<string, string>> {
   const words = new Map<string, string>();
-  for (const kind of ['timetable', 'exams']) {
-    const schedule = (await json(`${api}/${kind}?dept=${dept}`)) as {
-      classes?: Item[];
-      exams?: Item[];
-    } | null;
-    const items = [...(schedule?.classes ?? []), ...(schedule?.exams ?? [])];
+  for (const kind of ['timetable', 'exams'] as const) {
+    const schedule = await fetchSchedule(department, kind).catch(() => null);
+    const items: Item[] = [...(schedule?.classes ?? []), ...(schedule?.exams ?? [])];
     for (const name of items.flatMap((item) => [item.teacher ?? '', ...(item.examiners ?? [])])) {
       for (const word of name.match(/[Α-ΩΆ-ΏΪΫα-ωά-ώϊϋΐΰ]{3,}/gu) ?? [])
         words.set(keyOf(word), word);
@@ -114,7 +116,7 @@ if (only.length) {
   for (const name of knownNames) found.set(keyOf(name), new Map([[name, 1]]));
 }
 for (const department of departments.filter((d) => !only.length || only.includes(d.id))) {
-  const words = await teacherWords(department.id);
+  const words = await teacherWords(department);
   const people = await Promise.all((peoplePages[department.id] ?? []).map(page));
   for (const word of words.values()) {
     const counts = await spellingsOnSite(department.website, word, people);

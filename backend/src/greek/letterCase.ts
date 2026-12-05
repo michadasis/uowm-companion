@@ -220,8 +220,10 @@ function recase(text: string, field: Field, lexicon: Lexicon): string {
     const word = greekCapitals(token.text);
     if (!word || word.length < 2 || roman.test(word) || inInitials(parts, index)) return null;
     const after = parts[index + 1]?.text ?? '';
-    // The first part of a compound, "ΑΓΡΟ-ΜΕΤΕΩΡΟΛΟΓΙΑ", has no accent of its own.
-    if (after === '-' && parts[index + 2]?.isWord && /ο$/u.test(keyOf(word))) return keyOf(word);
+    // The first part of a compound, "ΑΓΡΟ-ΜΕΤΕΩΡΟΛΟΓΙΑ", has no accent of its own;
+    // a name's does, "ΜΑΡΙΟ-ΜΠΡΟΥΝΟ".
+    if (!asName && after === '-' && parts[index + 2]?.isWord && /ο$/u.test(keyOf(word)))
+      return keyOf(word);
     const found = spelling(word, lexicon, asName);
     // Two letters are an abbreviation, "(ΑΠ)", unless a joining word: "ΜΕ".
     if (found && word.length === 2 && !smallWords.has(found)) return null;
