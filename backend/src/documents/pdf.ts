@@ -32,8 +32,35 @@ export async function pdfToBlocks(data: Uint8Array): Promise<Block[]> {
     const content = await page.getTextContent();
 
     const positioned: PositionedText[] = [];
-    for (const item of content.items) {
-      if (!('str' in item) || !item.str.trim()) continue;
+    // Text set sideways against the rest of the page, as a label run down a
+    // day blocked out whole ("ΕΘ304Ε - ΚΛΙΝΙΚΗ ΑΣΚΗΣΗ Ι"), kept apart, at its
+    // middle. A page printed sideways turns all its text, & reads as before.
+    const turned: PositionedText[] = [];
+    const items = content.items.filter(
+      (
+        item,
+      ): item is (typeof content.items)[number] & {
+        str: string;
+        transform: number[];
+        width: number;
+      } => 'str' in item && item.str.trim() !== '',
+    );
+    const sideways = (item: { transform: number[] }): boolean =>
+      Math.abs(item.transform[1]!) > Math.abs(item.transform[0]!);
+    const fewTurned = items.filter(sideways).length < items.length * 0.2;
+    for (const item of items) {
+      const a = Number(item.transform[0]);
+      const b = Number(item.transform[1]);
+      if (fewTurned && sideways(item)) {
+        const length = Math.hypot(a, b);
+        turned.push({
+          text: item.str,
+          x: (item.transform[4] as number) + ((a / length) * item.width) / 2,
+          y: (item.transform[5] as number) + ((b / length) * item.width) / 2,
+          width: 0,
+        });
+        continue;
+      }
       positioned.push({
         text: item.str,
         x: item.transform[4] as number,
@@ -46,7 +73,7 @@ export async function pdfToBlocks(data: Uint8Array): Promise<Block[]> {
     // reads as text.
     const list = listBlocks(positioned, layout);
     layout = list?.layout;
-    const grid = list?.blocks ?? gridBlocks(positioned, await filledBoxes(page));
+    const grid = list?.blocks ?? gridBlocks(positioned, await filledBoxes(page), turned);
     if (grid) {
       if (pageNumber > 1) blocks.push({ type: 'divider' });
       blocks.push(...grid);

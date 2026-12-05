@@ -401,3 +401,145 @@ describe('listBlocks, a heading typed with Latin letters', () => {
     expect(table).toBeDefined();
   });
 });
+
+describe('gridBlocks on a ruled sheet with sub-columns under each day', () => {
+  // Midwifery's: each day a course, a room & teacher, & a kind sub-column, the
+  // text set at the top of rows drawn as rules, hours on a 12-hour clock.
+  const dayX = (index: number) => 100 + index * 150;
+  const rule = (y: number) => ({ x0: 30, y0: y, x1: 860, y1: y + 0.5 });
+  const sheet = [
+    ...days.map((day, index) => piece(day, dayX(index) + 40, 510)),
+    ...days.flatMap((_, index) => [
+      piece('ΜΑΘΗΜΑ', dayX(index), 494),
+      piece('ΑΙΘΟΥΣΑ', dayX(index) + 55, 494),
+    ]),
+    piece('8-9', 40, 470, 20),
+    piece('12-1', 40, 440, 20),
+    piece('7-8', 40, 410, 20),
+    piece('8-9', 40, 380, 20),
+    // A teacher beside the course, where the room goes.
+    piece('ΑΝΑΤΟΜΙΑ Γ', dayX(0), 470, 60),
+    piece('ΔΕΛΗΓΙΑΝΝΗ', dayX(0) + 55, 470, 45),
+    piece('Ε', dayX(0) + 115, 470, 8),
+    // A room named over two lines, its teacher a third below the time.
+    piece('ΦΥΣΙΟΛΟΓΙΑ', dayX(1), 470, 60),
+    piece('Εργαστήριο', dayX(1) + 55, 470),
+    piece('Ανατομικής', dayX(1) + 55, 461),
+    piece('ΛΑΒΑΣΙΔΗΣ', dayX(1) + 55, 452),
+    piece('Θ', dayX(1) + 115, 470, 8),
+    piece('ΜΑΙΕΥΤ Ι', dayX(2), 440),
+    piece('Μ1', dayX(2) + 55, 440, 15),
+    piece('ΕΣΚΙΤΖΗΣ', dayX(2) + 55, 431),
+    piece('Θ', dayX(2) + 115, 440, 8),
+    // Two groups' labs sharing a cell, two evening hours running.
+    ...[410, 380].flatMap((y) => [
+      piece('Β.Ν. ΔΕΞΙΟΤΗΤΕΣ Α', dayX(0), y, 60),
+      piece('ΑΝΑΤΟΜΙΑ Β', dayX(0), y - 12, 50),
+      piece('ΚΑΜΠΟΥΡΗΣ', dayX(0) + 55, y, 45),
+      piece('ΜΙΓΚΟΣ', dayX(0) + 55, y - 12, 30),
+      piece('Ε', dayX(0) + 115, y, 8),
+      piece('Ε', dayX(0) + 115, y - 14, 8),
+    ]),
+  ];
+
+  it('reads each class from its sub-columns, its rows from the rules', () => {
+    const classes = parseTimetableGrid(gridBlocks(sheet, [478, 448, 418, 388, 358].map(rule))!);
+    expect(classes).toHaveLength(5);
+    expect(classes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          course: 'ΑΝΑΤΟΜΙΑ Γ',
+          day: 1,
+          startTime: '08:00',
+          endTime: '09:00',
+          teacher: 'ΔΕΛΗΓΙΑΝΝΗ',
+          type: 'lab',
+        }),
+        expect.objectContaining({
+          course: 'ΦΥΣΙΟΛΟΓΙΑ',
+          day: 2,
+          startTime: '08:00',
+          teacher: 'ΛΑΒΑΣΙΔΗΣ',
+          room: 'Εργαστήριο Ανατομικής',
+        }),
+        expect.objectContaining({
+          course: 'ΜΑΙΕΥΤ Ι',
+          day: 3,
+          startTime: '12:00',
+          endTime: '13:00',
+          teacher: 'ΕΣΚΙΤΖΗΣ',
+          room: 'Μ1',
+        }),
+        // The evening's "7-8" & "8-9" are 19:00 & 20:00, each group whole.
+        expect.objectContaining({
+          course: 'Β.Ν. ΔΕΞΙΟΤΗΤΕΣ Α',
+          startTime: '19:00',
+          endTime: '21:00',
+          teacher: 'ΚΑΜΠΟΥΡΗΣ',
+        }),
+        expect.objectContaining({
+          course: 'ΑΝΑΤΟΜΙΑ Β',
+          startTime: '19:00',
+          endTime: '21:00',
+          teacher: 'ΜΙΓΚΟΣ',
+        }),
+      ]),
+    );
+  });
+});
+
+describe('gridBlocks on rows of differing heights & days blocked out', () => {
+  const hour = (h: number, y: number) => piece(`${h}:00-${h + 1}:00`, 40, y);
+  const header = days.map((day, index) => piece(day, 120 + index * 150, 540));
+
+  it('keeps a tall cell’s first line out of the short row above it', () => {
+    const tall = (y: number) => [
+      piece('ΕΘ504 - ΗΘΙΚΗ ΚΑΙ', 100, y + 16, 80),
+      piece('ΔΕΟΝΤΟΛΟΓΙΑ', 100, y + 8, 60),
+      piece('ΣΤΗΝ ΕΡΓΟΘΕΡΑΠΕΙΑ', 100, y, 80),
+      piece('Κοζέης Νικόλαος', 100, y - 8, 60),
+    ];
+    const classes = parseTimetableGrid(
+      gridBlocks([
+        ...header,
+        hour(14, 520),
+        hour(15, 500),
+        hour(16, 480),
+        hour(17, 460),
+        hour(18, 420),
+        hour(19, 360),
+        ...[500, 480, 460].flatMap((y) => [
+          piece('ΕΘ503 - ΟΡΘΟΠΑΙΔΙΚΗ', 100, y + 4, 80),
+          piece('Χρυσάνθου Χρύσανθος', 100, y - 4, 70),
+        ]),
+        ...tall(420),
+        ...tall(360),
+      ])!,
+    );
+    expect(classes.map((c) => [c.course, c.startTime, c.endTime, c.teacher])).toEqual([
+      ['ΟΡΘΟΠΑΙΔΙΚΗ', '15:00', '18:00', 'Χρυσάνθου Χρύσανθος'],
+      ['ΗΘΙΚΗ ΚΑΙ ΔΕΟΝΤΟΛΟΓΙΑ ΣΤΗΝ ΕΡΓΟΘΕΡΑΠΕΙΑ', '18:00', '20:00', 'Κοζέης Νικόλαος'],
+    ]);
+  });
+
+  it('gives a label set sideways down a day the hours it blocks out', () => {
+    const classes = parseTimetableGrid(
+      gridBlocks(
+        [
+          ...days.map((day, index) => piece(day, 120 + index * 150, 510)),
+          hour(8, 476),
+          hour(9, 446),
+          hour(10, 416),
+          hour(11, 386),
+          piece('Φυσική', 120, 388),
+        ],
+        [],
+        [piece('ΕΘ304Ε - ΚΛΙΝΙΚΗ ΑΣΚΗΣΗ Ι', 140, 446, 0)],
+      )!,
+    );
+    expect(classes.map((c) => [c.course, c.day, c.startTime, c.endTime])).toEqual([
+      ['ΚΛΙΝΙΚΗ ΑΣΚΗΣΗ Ι', 1, '08:00', '11:00'],
+      ['Φυσική', 1, '11:00', '12:00'],
+    ]);
+  });
+});

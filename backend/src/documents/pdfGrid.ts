@@ -272,6 +272,131 @@ function ruledText(
 // A blank line keeps classes set side by side apart in the cell's text.
 const cellText = (pieces: Placed[]): string => sideBySide(pieces).map(classText).join('\n\n');
 
+/** Which of a day's sub-columns a piece is in: the course, the room, or the kind. */
+type SubColumn = 0 | 1 | 2;
+
+const courseLabel = /^(μαθημα|μαθ\.?)$/u;
+const roomLabel = /^(αιθουσα|αιθ\.?)$/u;
+
+/**
+ * The sub-columns a sheet sets under each day, labelled on a line of their
+ * own ("ΜΑΘΗΜΑ", "ΑΙΘΟΥΣΑ"), with an unlabelled one after them for the kind
+ * of class, Θ or Ε (Midwifery's). For each day that has them, a function
+ * telling a piece's sub-column, & where the day's first sub-column starts;
+ * null for a sheet without.
+ */
+function subColumns(
+  labels: Placed[],
+  columnOf: (piece: Placed) => number,
+): { part: Map<number, (piece: Placed) => SubColumn>; start: Map<number, number> } | null {
+  const centre = (piece: Placed): number => piece.across + piece.width / 2;
+  const byDay = new Map<number, (piece: Placed) => SubColumn>();
+  const start = new Map<number, number>();
+  for (const course of labels.filter((piece) => courseLabel.test(fold(piece.text)))) {
+    const day = columnOf(course);
+    const room = labels.find(
+      (piece) =>
+        roomLabel.test(fold(piece.text)) &&
+        columnOf(piece) === day &&
+        centre(piece) > centre(course),
+    );
+    // Only a day of these two sub-columns & the kind's: a sheet that labels
+    // more (Occupational Therapy's "Θ-Ε-ΑΠ", "ΟΜΑΔΑ") sets its cells out otherwise.
+    const others = labels.filter(
+      (piece) =>
+        columnOf(piece) === day &&
+        !courseLabel.test(fold(piece.text)) &&
+        !roomLabel.test(fold(piece.text)),
+    );
+    if (day === 0 || !room || others.length) continue;
+    const [c, r] = [centre(course), centre(room)];
+    start.set(day, c - (r - c) / 2);
+    byDay.set(day, (piece) => {
+      const at = centre(piece);
+      return at < (c + r) / 2 ? 0 : at < r + (r - c) / 2 ? 1 : 2;
+    });
+  }
+  return byDay.size >= 3 ? { part: byDay, start } : null;
+}
+
+/**
+ * A cell on a sheet with sub-columns: each class starts on the line of its
+ * kind's mark, & its course, its room & teachers and its kind are read each
+ * from its own sub-column, top to bottom. Read across instead, a teacher set
+ * beside a course runs into its title ("ΑΝΑΤΟΜΙΑ Γ ΔΕΛΗΓΙΑΝΝΗ"), & two groups'
+ * labs sharing an hour into one. The teachers, the names in capitals in the
+ * room's sub-column, are marked italic, as a document that marks them so:
+ * the course is before them & the room after. Classes are set apart by a
+ * rule, "— — —".
+ */
+function subColumnCell(pieces: Placed[], part: (piece: Placed) => SubColumn): Inline {
+  const marks = groupBy(
+    pieces.filter((piece) => part(piece) === 2),
+    (piece) => piece.down,
+    lineTolerance,
+  ).map((line) => Math.min(...line.map((piece) => piece.down)));
+  const starts = marks.length > 1 ? marks : [0];
+  const classes = starts.map((): Placed[][] => [[], [], []]);
+  for (const piece of pieces) {
+    // A class's lines go with the mark nearest them: a second group's mark
+    // can sit half a line below its first line.
+    const distances = starts.map((start) => Math.abs(piece.down - start));
+    const nearest = marks.length > 1 ? distances.indexOf(Math.min(...distances)) : 0;
+    classes[nearest]![part(piece)]!.push(piece);
+  }
+  const runs: Inline = [];
+  for (const [course, room, kind] of classes) {
+    const { places, teachers } = roomAndTeachers(joinLines(room!));
+    // A stray full stop on a line of its own is no part of the title.
+    const title = joinLines(course!)
+      .split('\n')
+      .filter((line) => /[\p{L}\d]/u.test(line))
+      .join('\n');
+    if (!title && !teachers.length && !places.length) continue;
+    if (runs.length) runs.push({ text: '\n— — —\n' });
+    runs.push({ text: title });
+    if (teachers.length) runs.push({ text: '\n' }, { text: teachers.join(', '), italic: true });
+    // A kind typed as the Latin E it looks like is the Greek Ε.
+    const after = [...places, joinLines(kind!).replace(/E/g, 'Ε')].filter(Boolean);
+    if (after.length) runs.push({ text: `\n${after.join('\n')}` });
+  }
+  return runs;
+}
+
+// A teacher's line in a room's sub-column: surnames in capitals, several by a
+// slash, or a first name after ("ΗΛΙΑ ΕΙΡΗΝΗ", "ΙΩΑΝΝΟΥ /ΠΗΤΤΑ", "Χ’ΠΑΝΑΓΙΩΤΙΔΟΥ").
+const capitalNames = /^\/?[Α-ΩΆ-ΏΪΫ’'-]{3,}(?:\s*\/?\s*[Α-ΩΆ-ΏΪΫ’'-]{3,})*\/?$/u;
+// A room's code opening a teacher's line: "Μ1 ΙΩΑΝΝΟΥ /ΠΗΤΤΑ".
+const roomCode = /^([Α-ΩA-Z]{1,3}\d{1,2})\s+(.+)$/u;
+
+/** A room's sub-column split into its places & its teachers, in order. */
+function roomAndTeachers(text: string): { places: string[]; teachers: string[] } {
+  const places: string[] = [];
+  const names: string[] = [];
+  for (const line of text.split('\n').filter(Boolean)) {
+    const coded = roomCode.exec(line);
+    if (coded && capitalNames.test(coded[2]!)) {
+      places.push(coded[1]!);
+      names.push(coded[2]!);
+    } else if (capitalNames.test(line)) names.push(line);
+    // The end of a name the column was too narrow for: "Χ’ΠΑΝΑΓΙΩΤΙΔΟ" / "Υ".
+    else if (names.length && /^[Α-ΩΆ-Ώ]{1,2}$/u.test(line)) names[names.length - 1] += line;
+    // A room named over two lines ("Εργαστήριο" / "Ανατομικής") is one.
+    else if (places.length && /\p{Ll}/u.test(places.at(-1)!) && /\p{Ll}/u.test(line))
+      places[places.length - 1] = `${places.at(-1)!} ${line}`;
+    else places.push(line);
+  }
+  // A name wrapped at its slash ("ΑΝΑΣΤΑΣΙΑΔΟΥ" / "/ΒΟΓΔΟΠΟΥΛΟΥ") is one list.
+  const teachers = names.reduce<string[]>((list, name) => {
+    const previous = list.at(-1);
+    if (previous !== undefined && (previous.endsWith('/') || name.startsWith('/')))
+      list[list.length - 1] = `${previous}${name}`.replace(/\s*\/\s*/gu, '/');
+    else list.push(name.replace(/\s*\/\s*/gu, '/'));
+    return list;
+  }, []);
+  return { places, teachers };
+}
+
 // Some grids give bare hours, on a 12-hour clock: "9 - 10", "12 - 1", "1 - 2".
 const hourRange = /^(\d{1,2})\s*[-–]\s*(\d{1,2})$/;
 
@@ -282,6 +407,72 @@ const fromHour = (hour: number): string =>
 const pad = (time: string): string => time.replace('.', ':').replace(/^(\d):/, '0$1:');
 
 const isTime = (text: string): boolean => timeOfDay.test(text) || hourRange.test(text.trim());
+
+/** A box's extent on the page as read. */
+interface PlacedBox {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+function placedBox(
+  box: PageBox,
+  toPlaced: (x: number, y: number) => { across: number; down: number },
+): PlacedBox {
+  const a = toPlaced(box.x0, box.y0);
+  const b = toPlaced(box.x1, box.y1);
+  return {
+    left: Math.min(a.across, b.across),
+    right: Math.max(a.across, b.across),
+    top: Math.min(a.down, b.down),
+    bottom: Math.max(a.down, b.down),
+  };
+}
+
+/**
+ * Where a ruled grid's rows begin, & where the last one ends, from the rules
+ * drawn across its time column; null for a grid that draws none, or whose
+ * rules don't put each time in a row of its own.
+ */
+function rowRules(
+  boxes: PlacedBox[],
+  times: Placed[],
+  rows: { down: number }[],
+  typicalGap: number,
+): number[] | null {
+  if (times.length === 0) return null;
+  const left = Math.min(...times.map((piece) => piece.across));
+  const right = Math.max(...times.map((piece) => piece.across + piece.width));
+  const middle = (left + right) / 2;
+  // A rule is a thin box, drawn as a filled rectangle, across the times.
+  const lines = groupBy(
+    boxes
+      .filter(
+        (box) =>
+          box.bottom - box.top <= 2 &&
+          box.left <= middle &&
+          box.right >= middle &&
+          box.right - box.left >= right - left,
+      )
+      .map((box) => (box.top + box.bottom) / 2),
+    (down) => down,
+    lineTolerance,
+  ).map((group) => group[0]!);
+
+  const edges: number[] = [];
+  for (const [index, row] of rows.entries()) {
+    const above = lines.filter((down) => down < row.down).at(-1);
+    const below = lines.find((down) => down > row.down);
+    if (above === undefined || below === undefined) return null;
+    // Two times in one row, or a row far taller than the rest: not this grid's rules.
+    if (rows[index + 1] && rows[index + 1]!.down < below) return null;
+    if (below - above > typicalGap * 3) return null;
+    edges.push(above);
+    if (index === rows.length - 1) edges.push(below);
+  }
+  return edges;
+}
 
 /**
  * Rebuilds a timetable grid from where its text sits on a PDF page, which the
@@ -297,7 +488,11 @@ const isTime = (text: string): boolean => timeOfDay.test(text) || hourRange.test
  * the next. The boxes put a class's text back together, in the first row its
  * box covers, & the table records how many rows that is.
  */
-export function gridBlocks(items: PositionedText[], boxes: PageBox[] = []): Block[] | null {
+export function gridBlocks(
+  items: PositionedText[],
+  boxes: PageBox[] = [],
+  turned: PositionedText[] = [],
+): Block[] | null {
   const oriented = orient(items.filter((item) => item.text.trim()));
   if (!oriented) return null;
   const { placed, headerDown, toPlaced } = oriented;
@@ -348,7 +543,8 @@ export function gridBlocks(items: PositionedText[], boxes: PageBox[] = []): Bloc
   const rowsAt: { down: number; text: string; top: number }[] = [];
   for (const anchor of anchors) {
     const previous = rowsAt.at(-1);
-    if (previous && !timeRange.test(previous.text) && anchor.down - previous.top < 14) {
+    const complete = (text: string): boolean => timeRange.test(text) || hourRange.test(text.trim());
+    if (previous && !complete(previous.text) && anchor.down - previous.top < 14) {
       previous.text = `${previous.text} ${anchor.text}`;
       // A time over two lines centres on the middle of them.
       previous.down = (previous.top + anchor.down) / 2;
@@ -360,19 +556,128 @@ export function gridBlocks(items: PositionedText[], boxes: PageBox[] = []): Bloc
   const typicalGap = gaps.sort((a, b) => a - b)[Math.floor(gaps.length / 2)]!;
   // A time sits in the middle of its row, as does the cell's text beside it,
   // which may run above & below the time: rows split halfway between times.
+  // A ruled sheet draws its rows, though, & may set the text at their top
+  // (Midwifery's, three lines & four below the time): there the rules divide.
   const lead = typicalGap * 0.5;
-  const startOf = (index: number) => rowsAt[index]!.down - lead;
-  const end = rowsAt.at(-1)!.down - lead + typicalGap;
+  const ruled = rowRules(
+    boxes.map((box) => placedBox(box, toPlaced)),
+    below.filter((piece) => columnOf(piece) === 0 && isTime(piece.text.trim())),
+    rowsAt,
+    typicalGap,
+  );
+  // Rows of differing heights (Occupational Therapy's tall evening hours below
+  // short ones) part halfway between their own times, each row's text being
+  // centred on its time; half a typical row above each time would cut into
+  // the taller.
+  const uneven = Math.max(...gaps) > Math.min(...gaps) * 1.3;
+  const halfway = (index: number): number => {
+    const at = (row: number): number => rowsAt[row]!.down;
+    if (index === 0) return at(0) - (at(1) - at(0)) / 2;
+    if (index === rowsAt.length) return at(index - 1) + (at(index - 1) - at(index - 2)) / 2;
+    return (at(index - 1) + at(index)) / 2;
+  };
+  const startOf = (index: number) =>
+    ruled?.[index] ?? (uneven ? halfway(index) : rowsAt[index]!.down - lead);
+  // Within a column, a line close to halfway goes with the row its text
+  // block leaves room for: the boundary moves into the emptiest band near
+  // halfway, "ΕΘ301 -" opening a tall cell kept from the short one above.
+  const linesOf = new Map<number, number[]>();
+  for (const piece of below) {
+    const column = columnOf(piece);
+    if (column > 0) linesOf.set(column, [...(linesOf.get(column) ?? []), piece.down]);
+  }
+  const startIn = (column: number, index: number): number => {
+    if (ruled || !uneven || index === 0) return startOf(index);
+    const top = rowsAt[index - 1]!.down;
+    const bottom = rowsAt[index]!.down;
+    const middle = halfway(index);
+    const reach = (bottom - top) * 0.3;
+    const [from, to] = [middle - reach, middle + reach];
+    const stops = [
+      top,
+      ...(linesOf.get(column) ?? [])
+        .filter((down) => down > top + lineTolerance && down < bottom - lineTolerance)
+        .sort((a, b) => a - b),
+      bottom,
+    ];
+    let best = { length: -1, at: middle };
+    stops.slice(1).forEach((stop, at) => {
+      const low = Math.max(stops[at]!, from);
+      const high = Math.min(stop, to);
+      if (high - low > best.length) best = { length: high - low, at: (low + high) / 2 };
+    });
+    return best.length > 0 ? best.at : middle;
+  };
+  const end =
+    ruled?.at(-1) ?? (uneven ? halfway(rowsAt.length) : rowsAt.at(-1)!.down - lead + typicalGap);
+
+  // On a 12-hour clock the hours run on through the afternoon & evening: a
+  // second "8-9", below "7-8", is 20:00.
+  let latest = 0;
+  const hoursOf = (start: number, finish: number): [number, number] => {
+    let from = Number(fromHour(start).slice(0, 2));
+    while (from < latest && from + 12 < 24) from += 12;
+    let to = Number(fromHour(finish).slice(0, 2));
+    while (to <= from && to + 12 <= 24) to += 12;
+    latest = from;
+    return [from, to];
+  };
+  const clock = (hour: number): string => `${String(hour).padStart(2, '0')}:00`;
 
   const timeText = rowsAt.map((row, index) => {
     const hours = hourRange.exec(row.text.trim());
-    if (hours) return `${fromHour(Number(hours[1]))} - ${fromHour(Number(hours[2]))}`;
+    if (hours) {
+      const [from, to] = hoursOf(Number(hours[1]), Number(hours[2]));
+      return `${clock(from)} - ${clock(to)}`;
+    }
     const range = timeRange.exec(row.text);
     if (range) return `${pad(range[1]!)} - ${pad(range[2]!)}`;
     const start = timeOfDay.exec(row.text)?.[0];
     const next = rowsAt[index + 1] ? timeOfDay.exec(rowsAt[index + 1]!.text)?.[0] : undefined;
     return start && next ? `${pad(start)} - ${pad(next)}` : row.text;
   });
+
+  // Labels for each day's sub-columns sit between the weekdays & the first row.
+  const labelled = subColumns(
+    below.filter(
+      (piece) =>
+        piece.down < rowsAt[0]!.down - lineTolerance && (ruled === null || piece.down < ruled[0]!),
+    ),
+    columnOf,
+  );
+  // The last sub-column must hold the kinds' marks, Θ or Ε, & little else: a
+  // sheet labelled the same but setting its teachers under the course
+  // (Mechanical Engineering's) is read as before.
+  const lastColumn = labelled
+    ? below.filter((piece) => {
+        const centre = piece.across + piece.width / 2;
+        let day = 0;
+        labelled.start.forEach((start, index) => {
+          if (centre >= start && index > day) day = index;
+        });
+        return (
+          piece.down > rowsAt[0]!.down - lineTolerance && labelled.part.get(day)?.(piece) === 2
+        );
+      })
+    : [];
+  const kindMarks = lastColumn.filter((piece) => /^[ΘΕE]$/u.test(piece.text.trim()));
+  const days =
+    labelled && kindMarks.length >= 3 && kindMarks.length >= lastColumn.length * 0.8
+      ? labelled
+      : null;
+  // A sheet with sub-columns sets its days apart where each day's first one
+  // starts: halfway between the weekday names can fall in the day before's
+  // last, narrow one (the kind's).
+  const starts = days && days.start.size === header.length ? days.start : null;
+  const dayOf = (piece: Placed): number => {
+    if (!starts) return columnOf(piece);
+    const centre = piece.across + piece.width / 2;
+    let day = 0;
+    starts.forEach((start, index) => {
+      if (centre >= start && index > day) day = index;
+    });
+    return day;
+  };
 
   // A class's box: about a column wide & most of a row tall at least, below
   // the header, over the times of the rows it covers. Smaller boxes behind
@@ -394,7 +699,7 @@ export function gridBlocks(items: PositionedText[], boxes: PageBox[] = []): Bloc
       const covered = rowsAt.flatMap((row, index) =>
         row.down >= top && row.down <= bottom ? [index] : [],
       );
-      const column = columnOf({ text: '', across: left, down: top, width: right - left });
+      const column = dayOf({ text: '', across: left, down: top, width: right - left });
       return { left, right, top, bottom, column, first: covered[0], last: covered.at(-1) };
     })
     .filter(
@@ -424,11 +729,20 @@ export function gridBlocks(items: PositionedText[], boxes: PageBox[] = []): Bloc
   const spans = new Map<string, { row: number; col: number; rows: number; cols: number }>();
 
   const cells: Placed[][][] = rowsAt.map(() => header.map(() => []));
+  // Lines of column labels only, three or more, under the weekday names: not
+  // a line of rooms that happens to repeat "ΑΙΘ" in "(ΑΙΘ: 5)".
+  const labelLines = groupBy(
+    below.filter((piece) => columnOf(piece) > 0),
+    (piece) => piece.down,
+    lineTolerance,
+  )
+    .filter((line) => line.length >= 3 && line.every((piece) => columnLabel.test(fold(piece.text))))
+    .map((line) => line[0]!.down);
   const after: Placed[] = [];
   // What each box holds, & the row each piece's position alone puts it in.
   const inBox = new Map<(typeof classBoxes)[number], { piece: Placed; row: number }[]>();
   for (const piece of below) {
-    const column = columnOf(piece);
+    const column = dayOf(piece);
     if (piece.down >= end) {
       after.push(piece);
       continue;
@@ -436,10 +750,17 @@ export function gridBlocks(items: PositionedText[], boxes: PageBox[] = []): Bloc
     if (column === 0) continue;
     // Above the first time sit the first row's upper lines, or labels some
     // grids put under the weekday names ("ΜΑΘΗΜΑ", "ΑΙΘ.").
-    if (piece.down < startOf(0) && columnLabel.test(fold(piece.text))) continue;
+    // A line of such labels can fall below where the first row is taken to
+    // start, when rows differ in height (Occupational Therapy's).
+    if (
+      columnLabel.test(fold(piece.text)) &&
+      (piece.down < startOf(0) ||
+        labelLines.some((down) => Math.abs(down - piece.down) <= lineTolerance))
+    )
+      continue;
     let row = 0;
     rowsAt.forEach((_, index) => {
-      if (piece.down >= startOf(index)) row = index;
+      if (piece.down >= startIn(column, index)) row = index;
     });
     const box = boxOf(piece, column);
     if (box) inBox.set(box, [...(inBox.get(box) ?? []), { piece, row }]);
@@ -468,7 +789,40 @@ export function gridBlocks(items: PositionedText[], boxes: PageBox[] = []): Bloc
     }
   }
 
+  // A label set sideways in a day's column blocks the day out ("ΕΘ304Ε -
+  // ΚΛΙΝΙΚΗ ΑΣΚΗΣΗ Ι", a day of clinical practice): it holds every hour up &
+  // down from where it is printed, until another class or the table's edge.
+  for (const label of turned) {
+    const at = toPlaced(label.x, label.y);
+    const piece: Placed = { text: label.text, across: at.across, down: at.down, width: 0 };
+    const column = dayOf(piece);
+    if (column === 0 || piece.down < startOf(0) || piece.down >= end) continue;
+    let row = 0;
+    rowsAt.forEach((_, index) => {
+      if (piece.down >= startOf(index)) row = index;
+    });
+    const free = (index: number): boolean => cells[index]![column - 1]!.length === 0;
+    if (!free(row)) continue;
+    let first = row;
+    while (first > 0 && free(first - 1)) first -= 1;
+    let last = row;
+    while (last < rowsAt.length - 1 && free(last + 1)) last += 1;
+    cells[first]![column - 1]!.push(piece);
+    if (last > first) {
+      spans.set(`${first}:${column}`, {
+        row: first + 1,
+        col: column,
+        rows: last - first + 1,
+        cols: 1,
+      });
+    }
+  }
+
   const asInline = (text: string): Inline => (text ? [{ text }] : []);
+  const inlineOf = (cell: Placed[], day: number): Inline => {
+    const part = days?.part.get(day);
+    return part ? subColumnCell(cell, part) : asInline(cellText(cell));
+  };
   const table: Block = {
     type: 'table',
     header: null,
@@ -476,7 +830,7 @@ export function gridBlocks(items: PositionedText[], boxes: PageBox[] = []): Bloc
       [asInline('ΩΡΑ'), ...header.map((piece) => asInline(piece.text.trim()))],
       ...cells.map((row, index) => [
         asInline(timeText[index]!),
-        ...row.map((cell) => asInline(cellText(cell))),
+        ...row.map((cell, column) => inlineOf(cell, column + 1)),
       ]),
     ],
     ...(spans.size ? { spans: [...spans.values()] } : {}),
