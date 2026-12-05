@@ -216,6 +216,8 @@ function recase(text: string, field: Field, lexicon: Lexicon): string {
     // The first part of a compound, "ΑΓΡΟ-ΜΕΤΕΩΡΟΛΟΓΙΑ", has no accent of its own.
     if (after === '-' && parts[index + 2]?.isWord && /ο$/u.test(keyOf(word))) return keyOf(word);
     const found = spelling(word, lexicon, asName);
+    // Two letters are an abbreviation, "(ΑΠ)", unless a joining word: "ΜΕ".
+    if (found && word.length === 2 && !smallWords.has(found)) return null;
     if (found) return withDiaeresis(word, found);
     // An abbreviation, "ΒΑΣ." or "ΤΡ.": its first letter stays a capital.
     if (allCapitals && after.startsWith('.')) return word.toLowerCase().replace(/ς$/u, 'σ');
