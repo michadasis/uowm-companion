@@ -12,6 +12,7 @@ import { plausibleClasses, plausibleExams } from './parse/plausible.js';
 import { parseTimetableGrid } from './parse/timetableGrid.js';
 import { recaseSchedule } from './recase.js';
 import { withTeacherNames } from './teacherCodes.js';
+import { withFullTitles } from './expandTitles.js';
 import type { ScheduleKind, ScheduleResponse } from './types.js';
 
 /**
@@ -90,7 +91,9 @@ export async function fetchSchedule(
       parsed,
       blocks,
     );
-    const { classes, exams } = await recaseSchedule(named.classes, named.exams);
+    // Shortened titles written out from the department's study programme.
+    const full = withFullTitles(named.classes, named.exams, department.id);
+    const { classes, exams } = await recaseSchedule(full.classes, full.exams);
     return { ...empty, document: meta, exams, classes, original: blocks };
   } catch {
     // A parser tripped on an unusual document. The schedule still shows as
