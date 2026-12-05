@@ -11,6 +11,7 @@ import { parseExamTable } from './parse/examTable.js';
 import { plausibleClasses, plausibleExams } from './parse/plausible.js';
 import { parseTimetableGrid } from './parse/timetableGrid.js';
 import { recaseSchedule } from './recase.js';
+import { withTeacherNames } from './teacherCodes.js';
 import type { ScheduleKind, ScheduleResponse } from './types.js';
 
 /**
@@ -83,10 +84,13 @@ export async function fetchSchedule(
     // coming one: better to say none is out yet.
     if (parsed.length && parsed.every((exam) => exam.date && isLongPast(exam.date, now)))
       return empty;
-    const { classes, exams } = await recaseSchedule(
+    // Teachers' codes written out by the schedule's own key, then recased.
+    const named = withTeacherNames(
       kind === 'timetable' ? parseClasses(blocks) : [],
       parsed,
+      blocks,
     );
+    const { classes, exams } = await recaseSchedule(named.classes, named.exams);
     return { ...empty, document: meta, exams, classes, original: blocks };
   } catch {
     // A parser tripped on an unusual document. The schedule still shows as
