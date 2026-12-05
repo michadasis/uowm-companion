@@ -81,10 +81,12 @@ describe('recasing text written in capitals', () => {
         'ΒΑΪΤΣΑΚΗΣ ΑΘΑΝΑΣΙΟΣ',
         'ΚΑΡΑΓΙΑΝΝΗΣ',
         'ΓΕΩΡΓΙΑΔΟΥ ΤΡ.',
-        // Initials, a surname that could be stressed two ways, one not known.
-        'ΤΑΒ',
+        // Spelt as the teachers' departments' sites spell them.
         'ΣΤΑΥΡΟΥ ΚΥΡΙΑΚΗ',
         'ΖΑΡΑΛΗΣ/ΣΙΣΤΑΝΗΣ',
+        // Initials, & a surname no rule or site tells the stress of.
+        'ΤΑΒ',
+        'ΜΠΑΛΤΖΗ',
       ),
     ).toEqual([
       'Παπαδημητρίου',
@@ -93,9 +95,10 @@ describe('recasing text written in capitals', () => {
       'Βαϊτσάκης Αθανάσιος',
       'Καραγιάννης',
       'Γεωργιάδου Τρ.',
+      'Σταύρου Κυριακή',
+      'Ζαραλής/Σιστάνης',
       'ΤΑΒ',
-      'ΣΤΑΥΡΟΥ ΚΥΡΙΑΚΗ',
-      'ΖΑΡΑΛΗΣ/ΣΙΣΤΑΝΗΣ',
+      'ΜΠΑΛΤΖΗ',
     ]);
   });
 

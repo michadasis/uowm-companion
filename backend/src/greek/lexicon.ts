@@ -75,7 +75,7 @@ export async function lookUp(keys: Iterable<string>): Promise<Lexicon> {
 /**
  * The spelling of a word, the one used most when the dictionary allows
  * several. A person's name is only ever spelt as a name: a common word can
- * share its letters but not its accent (ΣΤΑΥΡΟΥ, Σταύρου, not σταυρού).
+ * share its letters but not its accent ("ΣΤΑΥΡΟΥ", Σταύρου, not σταυρού).
  */
 export function spell(entry: Entry, asName: boolean): string | undefined {
   const choices = asName ? entry.names : entry.words.length ? entry.words : entry.names;

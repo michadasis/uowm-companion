@@ -1,5 +1,9 @@
 import { keyOf } from './fold.js';
 import { type Entry, type Lexicon, lookUp, spell } from './lexicon.js';
+import { knownNames } from './names.js';
+
+// Teachers' names as their departments' sites spell them: surer than any rule.
+const siteNames = new Map(knownNames.map((name) => [keyOf(name), name]));
 
 /**
  * What a piece of text is, which decides how it is cased: a course title
@@ -131,17 +135,20 @@ function wordSpelling(key: string, lexicon: Lexicon): string | undefined {
 }
 
 // Surnames that start with one of these keep the accent of the name after it:
-// ΚΑΡΑΓΙΑΝΝΗΣ as Γιάννης.
+// "ΚΑΡΑΓΙΑΝΝΗΣ" as "Γιάννης".
 const namePrefixes = ['παπα', 'καρα', 'χατζη'];
 
 /**
  * A surname's or first name's spelling, only where it can be told for sure:
- * an ending that always takes the same accent (-ΟΠΟΥΛΟΥ, -ΙΔΗΣ), a name
- * the dictionary has, or one of those after Παπα-, Καρα- or Χατζη-. Three
- * letters or fewer are taken for initials, ΤΑΒ.
+ * an ending that always takes the same accent ("-ΟΠΟΥΛΟΥ", "-ΙΔΗΣ"), a name
+ * the dictionary has, or one of those after Παπα-, Καρα- or Χατζη-; first of
+ * all, the spelling the teacher's department's site gives it. Three letters
+ * or fewer are taken for initials, "ΤΑΒ".
  */
 function nameSpelling(key: string, lexicon: Lexicon): string | undefined {
   if (key.length <= 3) return undefined;
+  const onSite = siteNames.get(key);
+  if (onSite) return onSite;
   const ending = byEnding(key, nameEndings);
   if (ending) return ending;
   const entry = lexicon.get(key);
