@@ -76,7 +76,7 @@ export type AnnouncementsSource = WordPressRestSource | HtmlListingSource | RssS
  * - `embedded-sheet`: a standing page that embeds a Google Sheet; the sheet
  *   is read as a spreadsheet export.
  * - `wordpress-posts`: each new schedule is published as a post, its document
- *   attached. The posts are found by category, by a search, or both, & the
+ *   attached. The posts are found by category, by searches, or both, & the
  *   newest one whose title names the right kind of schedule is taken.
  * - `listing-posts`: as above, for a site whose WordPress API is closed: its
  *   post listing is read, newest first, over as many pages as given.
@@ -87,7 +87,7 @@ export type ScheduleSource =
   | { adapter: 'document-page'; pageUrl: string; pick: 'first-link' | 'newest-upload' }
   | { adapter: 'menu-link'; pageUrl: string; label: string }
   | { adapter: 'embedded-sheet'; pageUrl: string }
-  | { adapter: 'wordpress-posts'; apiRoot: string; category?: number; search?: string }
+  | { adapter: 'wordpress-posts'; apiRoot: string; category?: number; search?: string[] }
   /** A site's post listing, read for the newest post titled as the schedule. */
   | { adapter: 'listing-posts'; listingUrl: string; pages?: number }
   | { adapter: 'wordpress-media'; apiRoot: string; search: string };

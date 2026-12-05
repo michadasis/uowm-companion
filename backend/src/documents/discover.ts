@@ -87,7 +87,7 @@ const titles: Record<ScheduleKind, { want: RegExp; skip: RegExp }> = {
     skip: /κατατακτηρ|δρομολογ|πτυχιακ|διπλωματικ|αλλαγη|αιθουσ|μεταπτυχ|παραταση|δηλωση|υλη|εμβολιμ/,
   },
   timetable: {
-    want: /ωρολογι|προγραμμα (μαθηματων|διδασκαλιας)/,
+    want: /ωρολογι|προγραμμα (μαθηματων|διδασκαλιας)|εβδομαδιαιο προγραμμα/,
     skip: /εξεταστικ|εξετασεων|μεταπτυχ|κατατακτηρ/,
   },
 };
@@ -213,16 +213,33 @@ async function fromWordPress(
   fetchText: (url: string) => Promise<string>,
   now: Date,
 ): Promise<Discovery | null> {
-  const params = new URLSearchParams({ per_page: '20', _fields: 'date,title,content,link' });
-  if (source.category !== undefined) params.set('categories', String(source.category));
-  if (source.search) params.set('search', source.search);
-  const posts = JSON.parse(
-    await fetchText(`${source.apiRoot}wp/v2/posts?${params.toString()}`),
-  ) as unknown;
-  if (!Array.isArray(posts)) return null;
+  // Each search is a request of its own; their posts are read together, newest
+  // first, as one list.
+  const searches = source.search?.length ? source.search : [undefined];
+  const found = await Promise.all(
+    searches.map(async (search) => {
+      const params = new URLSearchParams({ per_page: '20', _fields: 'date,title,content,link' });
+      if (source.category !== undefined) params.set('categories', String(source.category));
+      if (search) params.set('search', search);
+      const posts = JSON.parse(
+        await fetchText(`${source.apiRoot}wp/v2/posts?${params.toString()}`),
+      ) as unknown;
+      return Array.isArray(posts) ? (posts as WordPressPost[]) : [];
+    }),
+  );
+  const seen = new Set<string>();
+  const posts = found
+    .flat()
+    .filter((post) => {
+      const key = [post.link, post.date, post.title?.rendered].join(' ');
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
 
   const { want, skip } = titles[kind];
-  for (const post of posts as WordPressPost[]) {
+  for (const post of posts) {
     const title = decodeEntities(post.title?.rendered ?? '');
     const folded = fold(title);
     if (!want.test(folded) || skip.test(folded)) continue;

@@ -14,7 +14,7 @@ function wordpress(id: string, categories: number[]): WordPressRestSource {
 }
 
 /** A schedule posted to the department's WordPress, found by its title. */
-function posts(id: string, search: string): ScheduleSource {
+function posts(id: string, ...search: string[]): ScheduleSource {
   return { adapter: 'wordpress-posts', apiRoot: `${site(id)}/wp-json/`, search };
 }
 
@@ -193,7 +193,7 @@ export const departments: readonly Department[] = [
         adapter: 'wordpress-posts',
         apiRoot: `${site('accfin')}/wp-json/`,
         category: 35,
-        search: 'πρόγραμμα εξετ',
+        search: ['πρόγραμμα εξετ'],
       },
       timetable: {
         adapter: 'menu-link',
@@ -267,7 +267,7 @@ export const departments: readonly Department[] = [
       timetable: {
         adapter: 'wordpress-posts',
         apiRoot: `${site('ba')}/wp-json/`,
-        search: 'ωρολόγιο',
+        search: ['ωρολόγιο'],
       },
     },
   },
@@ -322,13 +322,13 @@ export const departments: readonly Department[] = [
         adapter: 'wordpress-posts',
         apiRoot: `${site('nured')}/wp-json/`,
         category: 23,
-        search: 'εξεταστικής',
+        search: ['εξεταστικής'],
       },
       // The timetable page lists only regulations now; each term's is posted.
       timetable: {
         adapter: 'wordpress-posts',
         apiRoot: `${site('nured')}/wp-json/`,
-        search: 'ωρολόγιο',
+        search: ['ωρολόγιο'],
       },
     },
   },
@@ -348,7 +348,7 @@ export const departments: readonly Department[] = [
         adapter: 'wordpress-posts',
         apiRoot: `${site('psy')}/wp-json/`,
         category: 1,
-        search: 'εξεταστικής',
+        search: ['εξεταστικής'],
       },
       timetable: { adapter: 'menu-link', pageUrl: `${site('psy')}/`, label: 'Ωρολόγιο Πρόγραμμα' },
     },
@@ -442,7 +442,8 @@ export const departments: readonly Department[] = [
     website: site('mw'),
     sources: {
       announcements: wordpress('mw', [52]),
-      timetable: posts('mw', 'ωρολόγιο'),
+      // The autumn 2026 timetable is titled "Εβδομαδιαίο πρόγραμμα", not "Ωρολόγιο".
+      timetable: posts('mw', 'ωρολόγιο', 'εβδομαδιαίο'),
       exams: posts('mw', 'εξεταστικ'),
     },
   },
@@ -478,7 +479,7 @@ export const departments: readonly Department[] = [
       timetable: {
         adapter: 'wordpress-posts',
         apiRoot: `${site('agro')}/wp-json/`,
-        search: 'ωρολόγιο',
+        search: ['ωρολόγιο'],
       },
     },
   },

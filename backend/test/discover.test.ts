@@ -212,7 +212,7 @@ describe('discoverDocuments', () => {
         ]),
       ),
     );
-    const source: ScheduleSource = { adapter: 'wordpress-posts', apiRoot: api, search: 'εξετ' };
+    const source: ScheduleSource = { adapter: 'wordpress-posts', apiRoot: api, search: ['εξετ'] };
 
     const found = await discoverDocuments(source, 'exams', fetchText, now);
     expect(found?.documents[0]?.url).toBe('https://ece.uowm.gr/e.pdf');
@@ -497,5 +497,35 @@ describe('discoverDocuments from the media library', () => {
       new Date('2026-11-20T12:00:00Z'),
     );
     expect(found).toBeNull();
+  });
+});
+
+describe('discoverDocuments with several searches', () => {
+  it('reads the posts every search finds, newest first', async () => {
+    const api = 'https://mw.uowm.gr/wp-json/';
+    const post = (date: string, title: string, file: string) => ({
+      date,
+      title: { rendered: title },
+      content: { rendered: `<a href="/${file}">${file}</a>` },
+      link: `https://mw.uowm.gr/${file}/`,
+    });
+    const fetchText = vi.fn((url: string) =>
+      Promise.resolve(
+        JSON.stringify(
+          decodeURIComponent(url).includes('search=ωρολόγιο')
+            ? [post('2026-09-24T10:00:00', 'Ωρολόγιο πρόγραμμα 1ης εβδομάδας', 'week1.pdf')]
+            : [post('2026-10-03T10:00:00', 'Εβδομαδιαίο πρόγραμμα τμήματος', 'full.pdf')],
+        ),
+      ),
+    );
+    const source: ScheduleSource = {
+      adapter: 'wordpress-posts',
+      apiRoot: api,
+      search: ['ωρολόγιο', 'εβδομαδιαίο'],
+    };
+
+    const found = await discoverDocuments(source, 'timetable', fetchText, new Date('2026-12-05'));
+    expect(fetchText).toHaveBeenCalledTimes(2);
+    expect(found?.documents[0]?.url).toBe('https://mw.uowm.gr/full.pdf');
   });
 });
