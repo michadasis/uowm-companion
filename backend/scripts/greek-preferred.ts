@@ -45,7 +45,9 @@ writeFileSync(
 // FrequencyWords (github.com/hermitdave/FrequencyWords, content CC BY-SA 4.0).
 // Of the spellings the dictionary allows for a word in capitals, the one
 // used most.
-export const preferredSpellings: readonly string[] = ${JSON.stringify(preferred)};
+export const preferredSpellings: readonly string[] = [
+${preferred.map((word) => `  '${word}',`).join('\n')}
+];
 `,
 );
 console.log(`Wrote ${preferred.length} spellings to ${path}`);
