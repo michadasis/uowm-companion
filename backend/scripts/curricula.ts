@@ -1,0 +1,142 @@
+// Writes src/schedules/curricula.ts: the course titles of each department's
+// study programme, for the abbreviations its timetable writes ("ΤΕΚΜ. ΛΗΨ.
+// ΚΛΙΝ. ΑΠΟΦ." for "Τεκμηριωμένη Λήψη Κλινικής Απόφασης"). The programme is
+// read from the page or PDF below; the text of the site's home page, its
+// menus, is left out. Run again when a programme changes:
+//
+//   npx tsx scripts/curricula.ts
+
+import { writeFileSync } from 'node:fs';
+
+import { extractText } from 'unpdf';
+
+import { fetchBuffer } from '../src/http/fetch.js';
+
+// The departments whose timetables shorten their courses' titles, & where
+// each publishes its programme.
+const sources: Record<string, string[]> = {
+  mw: [
+    'https://mw.uowm.gr/wp-content/uploads/sites/13/2026/03/ΠΡΟΓΡΑΜΜΑ-ΣΠΟΥΔΩΝ-2025-ΙΣΤΟΣΕΛΙΔΑ.pdf',
+  ],
+  mre: ['https://mre.uowm.gr/spoydes/proptychiakes-spoydes/programma-spoydon/'],
+  ece: ['https://ece.uowm.gr/υποχρεωτικά-μαθήματα/', 'wp-pages'],
+};
+
+const entities = (text: string): string =>
+  text
+    .replace(/&#8211;|&ndash;/g, '–')
+    .replace(/&#8217;|&rsquo;/g, '’')
+    .replace(/&amp;|&#0?38;/g, '&')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&[a-z#0-9]+;/gi, ' ');
+
+/** The short texts of an HTML page: its cells, list items, links & headings. */
+async function htmlTexts(url: string): Promise<string[]> {
+  const response = await fetch(encodeURI(url), { signal: AbortSignal.timeout(60_000) });
+  if (!response.ok) throw new Error(`${url}: ${response.status}`);
+  const html = await response.text();
+  return [...html.matchAll(/<(td|th|li|a|h[1-6]|strong|p)\b[^>]*>([\s\S]*?)<\/\1>/gi)].map((m) =>
+    entities(m[2]!.replace(/<[^>]*>/g, ' ')),
+  );
+}
+
+/**
+ * The titles of every page a WordPress site has, for a department that gives
+ * each course a page of its own (ECE's): written "wp-pages" among the sources.
+ */
+async function pageTitles(dept: string): Promise<string[]> {
+  const titles: string[] = [];
+  for (let page = 1; page <= 20; page++) {
+    const response = await fetch(
+      `https://${dept}.uowm.gr/wp-json/wp/v2/pages?per_page=100&page=${page}&_fields=title`,
+      { signal: AbortSignal.timeout(60_000) },
+    );
+    if (!response.ok) break;
+    const pages = (await response.json()) as { title: { rendered: string } }[];
+    if (pages.length === 0) break;
+    titles.push(...pages.map((one) => entities(one.title.rendered)));
+  }
+  return titles;
+}
+
+/**
+ * A programme PDF's rows, each from its number ("5", "6α") to the next, a
+ * title wrapped over lines joined again.
+ */
+async function pdfTexts(url: string): Promise<string[]> {
+  const { text } = await extractText(await fetchBuffer(encodeURI(url)), { mergePages: false });
+  const lines = text
+    .flatMap((page) => page.split('\n'))
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const boundary =
+    /^(?:\d{1,2}[αβγ]?(?:\s|$)|ΣΥΝΟΛΟ|ΕΠΙΛΟΓΗΣ|Α\/Α|ΠΡΟΓΡΑΜΜΑ|ΥΠΟΜΝΗΜΑ|ΤΜΗΜΑ|[Α-Ω]{1,2}' ΕΞΑΜΗΝΟ)/u;
+  const rows: string[] = [];
+  let current: string | null = null;
+  for (const line of lines) {
+    if (boundary.test(line)) {
+      if (current) rows.push(current);
+      current = /^\d/u.test(line) ? line : null;
+    } else if (current !== null) current += ` ${line}`;
+  }
+  if (current) rows.push(current);
+  return rows;
+}
+
+// What follows a title in a programme's row: its category & hours ("ΜΕ Υ 3 - 3 135 4.5").
+// (\b would not end a Greek word.)
+const rowTail = /\s+(?:ΜΓΥ|ΜΕΥ|ΜΕ|ΔΟΝΑ|ΠΡ|ΞΓ|ΠΤ)\s+(?:Υ|ΕΥ|ΕΕ)(?=\s|$).*$/u;
+
+/** A text as a course title, or null for one that can't be. */
+function title(text: string): string | null {
+  const candidate = text
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^\d{1,2}[αβγ]?\s+(?=\p{L})/u, '')
+    .replace(/^Προαιρετικό:\s*/u, '')
+    .replace(rowTail, '')
+    .trim();
+  const letters = candidate.match(/\p{L}/gu)?.length ?? 0;
+  if (candidate.length < 4 || candidate.length > 120 || letters < candidate.length * 0.6)
+    return null;
+  if (!/^[Α-ΩΆ-Ώ]/u.test(candidate) || candidate.split(' ').length > 14) return null;
+  return candidate;
+}
+
+const curricula: Record<string, string[]> = {};
+for (const [dept, urls] of Object.entries(sources)) {
+  const menus = new Set((await htmlTexts(`https://${dept}.uowm.gr/`)).map((text) => title(text)));
+  const titles = new Set<string>();
+  for (const url of urls) {
+    const texts =
+      url === 'wp-pages'
+        ? await pageTitles(dept)
+        : /\.pdf$/i.test(url)
+          ? await pdfTexts(url)
+          : await htmlTexts(url);
+    for (const text of texts) {
+      const found = title(text);
+      if (found && !menus.has(found)) titles.add(found);
+    }
+  }
+  curricula[dept] = [...titles].sort((a, b) => a.localeCompare(b, 'el'));
+  console.log(`${dept}: ${titles.size} titles`);
+}
+
+const path = 'src/schedules/curricula.ts';
+const lists = Object.entries(curricula)
+  .map(
+    ([dept, titles]) =>
+      `  ${dept}: [\n${titles.map((one) => `    ${JSON.stringify(one)},`).join('\n')}\n  ],`,
+  )
+  .join('\n');
+writeFileSync(
+  path,
+  `// Generated by scripts/curricula.ts: the course titles of departments'
+// study programmes, for the abbreviations their timetables write.
+export const curricula: Readonly<Record<string, readonly string[]>> = {
+${lists}
+};
+`,
+);
+console.log(`Wrote ${path}`);
