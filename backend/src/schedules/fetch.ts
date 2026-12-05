@@ -10,6 +10,7 @@ import { parseExamList } from './parse/examList.js';
 import { parseExamTable } from './parse/examTable.js';
 import { plausibleClasses, plausibleExams } from './parse/plausible.js';
 import { parseTimetableGrid } from './parse/timetableGrid.js';
+import { recaseSchedule } from './recase.js';
 import type { ScheduleKind, ScheduleResponse } from './types.js';
 
 /**
@@ -77,18 +78,16 @@ export async function fetchSchedule(
       );
 
   try {
-    const exams = kind === 'exams' ? parseExams(blocks) : [];
+    const parsed = kind === 'exams' ? parseExams(blocks) : [];
     // A sitting whose every exam is over by a week is last term's, not the
     // coming one: better to say none is out yet.
-    if (exams.length && exams.every((exam) => exam.date && isLongPast(exam.date, now)))
+    if (parsed.length && parsed.every((exam) => exam.date && isLongPast(exam.date, now)))
       return empty;
-    return {
-      ...empty,
-      document: meta,
-      exams,
-      classes: kind === 'timetable' ? parseClasses(blocks) : [],
-      original: blocks,
-    };
+    const { classes, exams } = await recaseSchedule(
+      kind === 'timetable' ? parseClasses(blocks) : [],
+      parsed,
+    );
+    return { ...empty, document: meta, exams, classes, original: blocks };
   } catch {
     // A parser tripped on an unusual document. The schedule still shows as
     // written, with its link, rather than failing the whole request.
