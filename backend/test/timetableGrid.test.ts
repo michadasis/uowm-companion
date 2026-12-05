@@ -711,3 +711,56 @@ describe('parseTimetableGrid, cells with no italic teacher', () => {
     ]);
   });
 });
+
+describe('parseTimetableGrid, classes running on from hour to hour', () => {
+  const empty: Inline = [];
+  const row = (hours: string, monday: Inline): Inline[] => [
+    time(hours),
+    monday,
+    empty,
+    empty,
+    empty,
+    empty,
+  ];
+
+  it('runs two groups’ labs sharing a cell on side by side, each kept whole', () => {
+    const both: Inline = [
+      run('Ανατομία Α'),
+      run('\n'),
+      run('Μίγκος', { italic: true }),
+      run('\nΕ'),
+      run('\n— — —\n'),
+      run('Δεξιότητες Β'),
+      run('\n'),
+      run('Καμπούρης', { italic: true }),
+      run('\nΕ'),
+    ];
+    const classes = parseTimetableGrid([
+      table([header, row('16:00 - 17:00', both), row('17:00 - 18:00', both)]),
+    ]);
+    expect(classes.map((c) => [c.course, c.teacher, c.startTime, c.endTime, c.type])).toEqual([
+      ['Ανατομία Α', 'Μίγκος', '16:00', '18:00', 'lab'],
+      ['Δεξιότητες Β', 'Καμπούρης', '16:00', '18:00', 'lab'],
+    ]);
+  });
+
+  it('takes one hour’s "ΑΠΟΦ." & the next’s "ΑΠΟΦ", or a Latin E in a room, for the same', () => {
+    const classes = parseTimetableGrid([
+      table([
+        header,
+        row('08:00 - 09:00', [run('ΤΕΚΜ. ΛΗΨ. ΑΠΟΦ.\nΜΙΓΚΟΣ\nEΡΓ. Η/Υ')]),
+        row('09:00 - 10:00', [run('ΤΕΚΜ. ΛΗΨ. ΑΠΟΦ\nΜΙΓΚΟΣ\nΕΡΓ. Η/Υ')]),
+      ]),
+    ]);
+    expect(classes).toHaveLength(1);
+    expect(classes[0]).toMatchObject({ startTime: '08:00', endTime: '10:00' });
+  });
+
+  it('reads a semester written with a space before its mark: "Ε \' ΕΞΑΜΗΝΟΥ"', () => {
+    const classes = parseTimetableGrid([
+      { type: 'paragraph', content: [{ text: "ΕΒΔΟΜΑΔΙΑΙΟ ΠΡΟΓΡΑΜΜΑ Ε ' ΕΞΑΜΗΝΟΥ (ΧΕΙΜΕΡΙΝΟΥ)" }] },
+      table([header, row('08:00 - 09:00', [run('Φυσική')])]),
+    ]);
+    expect(classes[0]?.semester).toBe('Ε΄');
+  });
+});

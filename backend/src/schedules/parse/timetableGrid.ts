@@ -749,13 +749,7 @@ function splitByLines(cell: Inline): {
       teachers[teachers.length - 1] = `${previous} ${name}`;
     } else teachers.push(name);
   }
-  // A kind on a line of its own: "Ε" or "εργαστήριο" a lab, "ΑΠ" a tutorial.
-  const kindsAlone = lines.filter((line, index) => kinds[index] === 'kind').map(fold);
-  const type = kindsAlone.some((kind) => /^(?:ε|-?εργ|εργαστηριο)/u.test(kind))
-    ? 'lab'
-    : kindsAlone.includes('απ')
-      ? 'tutorial'
-      : undefined;
+  const type = kindType(lines.filter((line, index) => kinds[index] === 'kind'));
   return {
     course,
     ...(teachers.length
@@ -764,6 +758,13 @@ function splitByLines(cell: Inline): {
     room,
     ...(type ? { type } : {}),
   };
+}
+
+/** The type kinds on lines of their own give: "Ε" or "εργαστήριο" a lab, "ΑΠ" a tutorial. */
+function kindType(lines: string[]): string | undefined {
+  const kinds = lines.map(fold);
+  if (kinds.some((kind) => /^(?:ε|-?εργ|εργαστηριο)/u.test(kind))) return 'lab';
+  return kinds.includes('απ') ? 'tutorial' : undefined;
 }
 
 // A row of column labels under the weekday names, as some grids have.
@@ -797,7 +798,11 @@ function parseCell(
     const last = italics.at(-1)!.index;
     courseText = cellText(cell.slice(0, first));
     teacher = tidy(italics.map((m) => m.run.text).join(' '));
-    roomText = cellText(cell.slice(last + 1));
+    // After the room, the kind on a line of its own: "Ε", a lab.
+    const after = cellText(cell.slice(last + 1)).split('\n');
+    const isKind = (line: string): boolean => kindLine.test(fold(tidy(line)));
+    roomText = after.filter((line) => !isKind(line)).join('\n');
+    lineType = kindType(after.filter(isKind));
   } else {
     const lines = splitByLines(cell);
     courseText = lines.course;
@@ -844,7 +849,10 @@ const semesterLetters = ['Α', 'Β', 'Γ', 'Δ', 'Ε', 'ΣΤ', 'Ζ', 'Η', 'Θ',
 function semesterIn(text: string): string | undefined {
   // "Α΄ εξάμηνο", "Α’ Εξαμήνου", "Εξάμηνο Α'".
   const lettered =
-    /([Α-Ω]{1,2}['΄’])\s*(?:[εΕ]ξ[αά]μ[ηή]ν|ΕΞΑΜΗΝ)/u.exec(text)?.[1] ??
+    // A space can come before the mark: "Ε ' ΕΞΑΜΗΝΟΥ".
+    /(?<![Α-Ωα-ω])([Α-Ω]{1,2}\s?['΄’])\s*(?:[εΕ]ξ[αά]μ[ηή]ν|ΕΞΑΜΗΝ)/u
+      .exec(text)?.[1]
+      ?.replace(/\s/gu, '') ??
     /(?:[εΕ]ξ[αά]μ[ηή]ν[οου]*|ΕΞΑΜΗΝ[ΟΟΥ]*)\s+([Α-Ω]{1,2}['΄’])(?![Α-Ωα-ω])/u.exec(text)?.[1];
   if (lettered) return lettered.replace(/['’]/u, '΄');
   const numbered =
@@ -914,7 +922,15 @@ function segments(text: string): string[] {
  * with one class, or with italic runs that mark its parts, is left whole.
  */
 function stackedParts(cell: Inline): Inline[] {
-  if (cell.some((run) => run.italic)) return [cell];
+  if (cell.some((run) => run.italic)) {
+    // Classes with italic teachers, a rule between each, are cut at the rules.
+    const parts: Inline[] = [[]];
+    for (const run of cell) {
+      if (rule.test(run.text.trim())) parts.push([]);
+      else parts.at(-1)!.push(run);
+    }
+    return parts.filter((part) => part.some((run) => run.text.trim()));
+  }
   // Classes the document set side by side, each told apart by a blank line,
   // a few lines apiece.
   const split = cellText(cell)
@@ -1029,8 +1045,41 @@ function fragmentOf(piece: ClassSession, whole: ClassSession): boolean {
  * the other where a slot's edge fell across it ("Νανοδομημένα και" /
  * "Νανοδομημένα και Νανοσύνθετα Πολυμερικά Υλικά").
  */
+// Latin letters typed for the Greek ones they look like: "EΡΓ. Η/Υ".
+const latinLookalikes: Record<string, string> = {
+  a: 'α',
+  b: 'β',
+  e: 'ε',
+  h: 'η',
+  i: 'ι',
+  k: 'κ',
+  m: 'μ',
+  n: 'ν',
+  o: 'ο',
+  p: 'ρ',
+  t: 'τ',
+  x: 'χ',
+  y: 'υ',
+  z: 'ζ',
+};
+
+/**
+ * Whether two spellings of one title, name or room are the same: a sheet can
+ * type one hour's "ΑΠΟΦ." & the next's "ΑΠΟΦ", "ΤΖΗΤΗΡΊΔΟΥ" & "ΤΖΗΤΗΡΙΔΟΥ",
+ * or a Latin E in a Greek word. Case, accents, spacing & a closing full stop
+ * are left out.
+ */
+function sameText(a: string, b: string): boolean {
+  const key = (text: string): string =>
+    fold(text)
+      .replace(/[a-z]/g, (letter) => latinLookalikes[letter] ?? letter)
+      .replace(/\s+/g, ' ')
+      .replace(/\s*\.$/u, '');
+  return key(a) === key(b);
+}
+
 function sameTitle(a: string, b: string): boolean {
-  if (a === b) return true;
+  if (sameText(a, b)) return true;
   const [short, long] = a.length < b.length ? [a, b] : [b, a];
   return (
     short.split(' ').length >= 2 &&
@@ -1129,6 +1178,8 @@ export function parseTimetableGrid(blocks: Block[]): ClassSession[] {
     // The class last placed in each column, & the slot it ended in.
     // `drawn`: its cell was drawn over several rows, as long as the class runs.
     const last = new Map<number, { session: ClassSession; slot: number; drawn?: boolean }>();
+    // Every class each column placed or ran on in its latest slot.
+    const running = new Map<number, { session: ClassSession; slot: number; drawn?: boolean }[]>();
     // The last teacher or room each labelled column gave, for a ditto under it.
     const lastInColumn = new Map<number, string>();
     let slot = 0;
@@ -1225,36 +1276,46 @@ export function parseTimetableGrid(blocks: Block[]): ClassSession[] {
         if (!time) continue;
 
         const reach = reachOf(index, col);
+        // Every class the column held in the slot above: two groups' labs can
+        // share a cell hour after hour, each running on beside the other.
+        const before = [...(running.get(col) ?? []), ...(above ? [above] : [])].filter(
+          (entry, at, all) => entry.slot === slot - 1 && all.indexOf(entry) === at,
+        );
+        const now: typeof before = [];
         for (const part of stackedParts(cell)) {
           const session = parseCell(part, day, pad(time[1]!), pad(time[2]!), semester, track);
           if (!session) continue;
           // The same course in the next slot is the same class running on,
           // unless the sheet drew either as a cell over its own hours: two
           // boxes one after the other are two sessions, as it sets them.
-          if (
-            above &&
-            above.slot === slot - 1 &&
-            !above.drawn &&
-            !reach &&
-            (sameTitle(above.session.course, session.course) ||
-              fragmentOf(session, above.session) ||
-              fragmentOf(above.session, session)) &&
-            above.session.endTime === session.startTime &&
-            above.session.type === session.type &&
-            (!session.room || !above.session.room || session.room === above.session.room) &&
-            (session.teacher === undefined ||
-              above.session.teacher === undefined ||
-              session.teacher === above.session.teacher)
-          ) {
-            if (session.course.length > above.session.course.length) {
-              above.session.course = session.course;
+          const runsOn = before.find(
+            (entry) =>
+              entry.slot === slot - 1 &&
+              !entry.drawn &&
+              !reach &&
+              (sameTitle(entry.session.course, session.course) ||
+                fragmentOf(session, entry.session) ||
+                fragmentOf(entry.session, session)) &&
+              entry.session.endTime === session.startTime &&
+              entry.session.type === session.type &&
+              (!session.room ||
+                !entry.session.room ||
+                sameText(session.room, entry.session.room)) &&
+              (session.teacher === undefined ||
+                entry.session.teacher === undefined ||
+                sameText(session.teacher, entry.session.teacher)),
+          );
+          if (runsOn) {
+            if (session.course.length > runsOn.session.course.length) {
+              runsOn.session.course = session.course;
             }
-            above.session.teacher ??= session.teacher;
-            above.session.endTime = session.endTime;
-            above.slot = slot;
-            if (!above.session.room && session.room) above.session.room = session.room;
-            inRow.set(day, above.session);
-            inColumn.set(col, above.session);
+            runsOn.session.teacher ??= session.teacher;
+            runsOn.session.endTime = session.endTime;
+            runsOn.slot = slot;
+            if (!runsOn.session.room && session.room) runsOn.session.room = session.room;
+            inRow.set(day, runsOn.session);
+            inColumn.set(col, runsOn.session);
+            now.push(runsOn);
             continue;
           }
           // A title that starts on a joining word runs on from the slot
@@ -1276,10 +1337,13 @@ export function parseTimetableGrid(blocks: Block[]): ClassSession[] {
           }
           if (reach) session.endTime = reach.end;
           classes.push(session);
-          last.set(col, { session, slot: slot + (reach?.slots ?? 0), drawn: reach !== undefined });
+          const entry = { session, slot: slot + (reach?.slots ?? 0), drawn: reach !== undefined };
+          last.set(col, entry);
+          now.push(entry);
           inRow.set(day, session);
           inColumn.set(col, session);
         }
+        if (now.length) running.set(col, now);
       }
     }
   }
