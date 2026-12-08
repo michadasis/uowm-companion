@@ -15,6 +15,7 @@ import {
   useTheme,
 } from '@/design';
 import { formatUpdatedAt } from '@/features/announcements/format';
+import { examPeriodStatus, formatRange } from '@/features/calendar/entries';
 import { dayOffReason } from '@/features/calendar/names';
 import { useCalendar } from '@/features/calendar/useCalendar';
 import { BlockRenderer } from '@/features/content/BlockRenderer';
@@ -115,12 +116,38 @@ export function ScheduleView({ scope, kind }: ScheduleViewProps) {
     // A department that publishes this schedule, but whose last one is from a
     // term that is over, hasn't posted the next one yet.
     const state = data.available ? 'notYet' : 'unavailable';
+    // Not a dead end: the academic calendar says when the exams are due.
+    const period = kind === 'exams' && calendar ? examPeriodStatus(calendar, now, 400) : null;
+    const when = period
+      ? period.state === 'ongoing'
+        ? t('schedule.examPeriod.ongoing', {
+            name: period.period.name,
+            date: formatRange(period.period.to, period.period.to, i18n.language, 'long'),
+          })
+        : t('schedule.examPeriod.coming', {
+            name: period.period.name,
+            date: formatRange(period.period.from, period.period.from, i18n.language, 'long'),
+            when: t('academicCalendar.inDays', { count: period.days }),
+          })
+      : null;
     return (
       <StateView
         kind="empty"
         icon="schedule"
         title={t(`schedule.${state}.${kind}.title`)}
-        message={t(`schedule.${state}.${kind}.message`)}
+        message={
+          when
+            ? `${t(`schedule.${state}.${kind}.message`)}\n\n${when}`
+            : t(`schedule.${state}.${kind}.message`)
+        }
+        action={
+          period
+            ? {
+                label: t('academicCalendar.title'),
+                onPress: () => router.push('/calendar' as Href),
+              }
+            : undefined
+        }
       />
     );
   }
@@ -211,6 +238,9 @@ export function ScheduleView({ scope, kind }: ScheduleViewProps) {
         onBrowseAll={() => setCourseFilter('all')}
         footer={documentFooter}
         dayOff={calendar ? (date) => dayOffReason(calendar, date, city, t) : undefined}
+        onOpenClass={(session) =>
+          router.push({ pathname: '/course', params: { name: session.course } } as unknown as Href)
+        }
         now={now}
       />
     );

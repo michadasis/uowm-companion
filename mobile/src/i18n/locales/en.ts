@@ -226,6 +226,10 @@ export const en: Messages = {
           "The last exam period is over and your department hasn't posted the next one yet. It will show here as soon as it does.",
       },
       timetable: {
+    examPeriod: {
+      coming: 'The academic calendar has “{{name}}” starting on {{date}}, {{when}}.',
+      ongoing: '“{{name}}” is under way, until {{date}}.',
+    },
         title: 'No timetable yet',
         message:
           "Your department hasn't posted this term's timetable yet. It will show here as soon as it does.",

@@ -262,7 +262,7 @@ export function NextUpSection({
       ? t('academicCalendar.examsOngoing', {
           name: examPeriod.period.name,
           until: t('academicCalendar.until', {
-            date: formatRange(examPeriod.period.to, examPeriod.period.to, language),
+            date: formatRange(examPeriod.period.to, examPeriod.period.to, language, 'long'),
           }),
         })
       : t('academicCalendar.examsComing', {

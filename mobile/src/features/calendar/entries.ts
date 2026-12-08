@@ -70,11 +70,19 @@ export function examPeriodStatus(
   return days <= withinDays ? { state: 'coming', period: next, days } : null;
 }
 
-/** "18 Ιαν." or "18 Ιαν. – 5 Φεβ.", the year left out. */
-export function formatRange(from: string, to: string, language: string): string {
+/**
+ * "18 Ιαν." or "18 Ιαν. – 5 Φεβ.", the year left out; `long` writes the month
+ * out, "18 Ιανουαρίου", for a date inside a sentence.
+ */
+export function formatRange(
+  from: string,
+  to: string,
+  language: string,
+  month: 'short' | 'long' = 'short',
+): string {
   const format = new Intl.DateTimeFormat(language === 'el' ? 'el-GR' : 'en-GB', {
     day: 'numeric',
-    month: 'short',
+    month,
   });
   const start = format.format(dateOf(from));
   return from === to ? start : `${start} – ${format.format(dateOf(to))}`;
