@@ -388,6 +388,10 @@ export const en: Messages = {
       staples: 'Staples',
     },
     today: 'Today',
+    tomorrow: 'Tomorrow',
+    yesterday: 'Yesterday',
+    now: 'Now',
+    breakfastEveryDay: 'Same every day',
     week: 'Week {{week}}',
     noMeal: 'No menu for this meal.',
     closure: {

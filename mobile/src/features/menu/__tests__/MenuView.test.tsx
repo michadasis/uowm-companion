@@ -1,8 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, userEvent } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, userEvent, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { GestureHandlerRootView, State } from 'react-native-gesture-handler';
-import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
+import { Dimensions } from 'react-native';
 
 import '@/i18n';
 import * as api from '@/lib/api';
@@ -53,46 +52,92 @@ const menu: MenuResponse = {
 function renderMenu(now = new Date(2026, 10, 23, 13)) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <GestureHandlerRootView>
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
-    </GestureHandlerRootView>
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
   return render(<MenuView now={now} />, { wrapper });
 }
 
 beforeEach(() => jest.clearAllMocks());
 
+// One card's width & the gap after it, as the screen lays them out at the
+// test window's width: what one swipe moves the list by.
+const step = Dimensions.get('window').width - 32 + 8;
+
+/** Moves the cards as a swipe settles: `by` days on (+) or back (-) from today. */
+function swipe(by: number, todayIndex = 120) {
+  fireEvent.scroll(screen.getByTestId('menu-days'), {
+    nativeEvent: {
+      contentOffset: { x: step * (todayIndex + by), y: 0 },
+      contentSize: { width: step * 241, height: 600 },
+      layoutMeasurement: { width: step, height: 600 },
+    },
+  });
+}
+
+const none = { first: [], main: [], extra: [] };
+const lunch = (main: string) => ({ ...none, main: [{ el: main, en: main }] });
+const cycle = {
+  ...menu,
+  weeks: [
+    { week: 1, days: [{ day: 'monday', lunch: lunch('Φακές'), dinner: none }] },
+    {
+      week: 2,
+      days: [
+        { day: 'monday', lunch: lunch('Φασολάδα'), dinner: lunch('Ομελέτα') },
+        { day: 'tuesday', lunch: lunch('Γεμιστά'), dinner: none },
+        { day: 'sunday', lunch: lunch('Μουσακάς'), dinner: none },
+      ],
+    },
+  ],
+  cycleAnchor: '2025-09-08',
+} satisfies MenuResponse;
+
 describe('MenuView', () => {
-  it('shows the lunch of the first day with its courses', async () => {
+  it('shows the day as one card, its lunch & then its dinner, with their courses', async () => {
     serve(menu);
     await renderMenu();
 
-    expect(await screen.findByText('Μοσχαράκι κοκκινιστό')).toBeOnTheScreen();
-    expect(screen.getByText('Κυρίως πιάτο')).toBeOnTheScreen();
-    expect(screen.getByText('Κρεατόσουπα')).toBeOnTheScreen();
+    const card = await screen.findByTestId('menu-card-2026-11-23');
+    expect(card).toHaveTextContent(
+      /Δευτέρα 23 Νοεμβρίου.*Σήμερα.*Μεσημεριανό.*Πρώτο πιάτο.*Κρεατόσουπα.*Κυρίως πιάτο.*Μοσχαράκι κοκκινιστό.*Βραδινό/,
+    );
   });
 
-  it('switches to breakfast, which is grouped by category', async () => {
+  it('marks the meal being served, lunch at midday & dinner in the evening', async () => {
     serve(menu);
-    const user = userEvent.setup();
     await renderMenu();
-    await screen.findByText('Μοσχαράκι κοκκινιστό');
+    const today = within(await screen.findByTestId('menu-card-2026-11-23'));
+    expect(today.getByTestId('menu-meal-lunch')).toHaveTextContent(/Τώρα/);
+    expect(today.getByTestId('menu-meal-dinner')).not.toHaveTextContent(/Τώρα/);
+  });
 
-    await user.press(screen.getByRole('radio', { name: 'Πρωινό' }));
-
-    expect(screen.getByText('Ροφήματα')).toBeOnTheScreen();
-    expect(screen.getByText('Τσάι')).toBeOnTheScreen();
+  it('marks dinner once lunch is over', async () => {
+    serve(menu);
+    await renderMenu(new Date(2026, 10, 23, 18, 30));
+    const today = within(await screen.findByTestId('menu-card-2026-11-23'));
+    expect(today.getByTestId('menu-meal-dinner')).toHaveTextContent(/Τώρα/);
   });
 
   it('says when a meal has no menu', async () => {
     serve(menu);
+    await renderMenu();
+    const today = within(await screen.findByTestId('menu-card-2026-11-23'));
+    expect(today.getByTestId('menu-meal-dinner')).toHaveTextContent(
+      /Δεν υπάρχει μενού γι’ αυτό το γεύμα./,
+    );
+  });
+
+  it('keeps breakfast, the same every day, folded until asked for', async () => {
+    serve(menu);
     const user = userEvent.setup();
     await renderMenu();
     await screen.findByText('Μοσχαράκι κοκκινιστό');
+    expect(screen.queryByText('Τσάι')).toBeNull();
 
-    await user.press(screen.getByRole('radio', { name: 'Βραδινό' }));
+    await user.press(screen.getAllByTestId('menu-breakfast-toggle')[0]!);
 
-    expect(screen.getByText('Δεν υπάρχει μενού γι’ αυτό το γεύμα.')).toBeOnTheScreen();
+    expect(screen.getAllByText('Ροφήματα')[0]).toBeOnTheScreen();
+    expect(screen.getAllByText('Τσάι')[0]).toBeOnTheScreen();
   });
 
   it('explains when there is no menu at all', async () => {
@@ -110,39 +155,11 @@ describe('MenuView', () => {
   });
 
   it('shows the week the phone is in, worked out from every week of the cycle', async () => {
-    const none = { first: [], main: [], extra: [] };
-    const lunch = (main: string) => ({ ...none, main: [{ el: main, en: main }] });
-    serve({
-      ...menu,
-      // The backend's own idea of the week, which a kept copy can outlive.
-      week: 1,
-      days: [{ day: 'monday', lunch: lunch('Φασολάδα'), dinner: none }],
-      weeks: [
-        { week: 1, days: [{ day: 'monday', lunch: lunch('Φασολάδα'), dinner: none }] },
-        { week: 2, days: [{ day: 'monday', lunch: lunch('Γεμιστά'), dinner: none }] },
-      ],
-      cycleAnchor: '2025-09-08',
-    } satisfies MenuResponse);
+    serve(cycle);
     // Monday 13 October 2025 is week 2 of the cycle.
     await renderMenu(new Date(2025, 9, 13, 12));
 
-    expect(await screen.findByText('Γεμιστά')).toBeOnTheScreen();
-  });
-
-  it('opens on dinner once lunch is over', async () => {
-    serve(menu);
-    await renderMenu(new Date(2026, 10, 23, 18, 30));
-
-    expect(await screen.findByText('Δεν υπάρχει μενού γι’ αυτό το γεύμα.')).toBeOnTheScreen();
-    expect(screen.getByRole('radio', { name: 'Βραδινό', checked: true })).toBeOnTheScreen();
-  });
-
-  it('opens on breakfast in the morning', async () => {
-    serve(menu);
-    await renderMenu(new Date(2026, 10, 23, 8, 15));
-
-    expect(await screen.findByText('Τσάι')).toBeOnTheScreen();
-    expect(screen.getByRole('radio', { name: 'Πρωινό', checked: true })).toBeOnTheScreen();
+    expect(await screen.findByText('Φασολάδα')).toBeOnTheScreen();
   });
 
   describe('when the restaurant may be closed', () => {
@@ -158,14 +175,16 @@ describe('MenuView', () => {
       source: { url: 'https://www.uowm.gr/', label: 'ΠΔΜ' },
     };
 
-    it('says so over the Christmas break', async () => {
+    it('says so on the card of a day in the Christmas break', async () => {
       serve(menu, calendar);
       await renderMenu(new Date(2026, 11, 28, 13));
 
       expect(
-        await screen.findByText(
-          'Η λέσχη μπορεί να είναι κλειστή λόγω των διακοπών των Χριστουγέννων.',
-        ),
+        (
+          await screen.findAllByText(
+            'Η λέσχη μπορεί να είναι κλειστή λόγω των διακοπών των Χριστουγέννων.',
+          )
+        )[0],
       ).toBeOnTheScreen();
     });
 
@@ -174,7 +193,11 @@ describe('MenuView', () => {
       await renderMenu(new Date(2027, 6, 6, 13));
 
       expect(
-        await screen.findByText('Η λέσχη μπορεί να είναι κλειστή για τις καλοκαιρινές διακοπές.'),
+        (
+          await screen.findAllByText(
+            'Η λέσχη μπορεί να είναι κλειστή για τις καλοκαιρινές διακοπές.',
+          )
+        )[0],
       ).toBeOnTheScreen();
     });
 
@@ -187,43 +210,16 @@ describe('MenuView', () => {
     });
   });
 
-  describe('swiping the day', () => {
-    const none = { first: [], main: [], extra: [] };
-    const lunch = (main: string) => ({ ...none, main: [{ el: main, en: main }] });
-    const cycle = {
-      ...menu,
-      weeks: [
-        { week: 1, days: [{ day: 'monday', lunch: lunch('Φακές'), dinner: none }] },
-        {
-          week: 2,
-          days: [
-            { day: 'monday', lunch: lunch('Φασολάδα'), dinner: none },
-            { day: 'tuesday', lunch: lunch('Γεμιστά'), dinner: none },
-            { day: 'sunday', lunch: lunch('Μουσακάς'), dinner: none },
-          ],
-        },
-      ],
-      cycleAnchor: '2025-09-08',
-    } satisfies MenuResponse;
-
-    // A finger dragged across the card, left (-) or right (+).
-    const swipe = (dx: number) =>
-      fireGestureHandler(getByGestureTestId('menu-day-swipe'), [
-        { state: State.BEGAN, translationX: 0 },
-        { state: State.ACTIVE, translationX: dx / 2 },
-        { state: State.ACTIVE, translationX: dx, velocityX: dx * 5 },
-        { state: State.END, translationX: dx, velocityX: dx * 5 },
-      ]);
-
-    it('swipes left to the next day', async () => {
+  describe('swiping the days', () => {
+    it('swipes on to tomorrow, its card beside today’s', async () => {
       serve(cycle);
       // Monday 23 November 2026 at 13:00, week 2 of the cycle.
       await renderMenu(new Date(2026, 10, 23, 13));
       await screen.findByText('Φασολάδα');
+      expect(screen.getByTestId('menu-card-2026-11-24')).toHaveTextContent(/Αύριο.*Γεμιστά/);
 
-      await act(() => swipe(-300));
+      await act(() => swipe(1));
 
-      expect(await screen.findByText('Γεμιστά')).toBeOnTheScreen();
       expect(screen.getByRole('button', { name: 'Τρί 24', selected: true })).toBeOnTheScreen();
     });
 
@@ -231,22 +227,34 @@ describe('MenuView', () => {
       serve(cycle);
       await renderMenu(new Date(2026, 10, 29, 13));
       await screen.findByText('Μουσακάς');
+      expect(screen.getByTestId('menu-card-2026-11-30')).toHaveTextContent(/Φακές/);
 
-      await act(() => swipe(-300));
+      await act(() => swipe(1));
 
-      expect(await screen.findByText('Φακές')).toBeOnTheScreen();
       expect(screen.getByRole('button', { name: 'Δευ 30', selected: true })).toBeOnTheScreen();
     });
 
-    it('goes back no further than this week’s Monday', async () => {
+    it('goes back to yesterday & the weeks before, the strip following', async () => {
       serve(cycle);
       await renderMenu(new Date(2026, 10, 23, 13));
       await screen.findByText('Φασολάδα');
 
-      await act(() => swipe(300));
+      await act(() => swipe(-1));
+      expect(screen.getByRole('button', { name: 'Κυρ 22', selected: true })).toBeOnTheScreen();
 
-      expect(screen.getByText('Φασολάδα')).toBeOnTheScreen();
-      expect(screen.getByRole('button', { name: 'Δευ 23', selected: true })).toBeOnTheScreen();
+      await act(() => swipe(-15));
+      expect(screen.getByRole('button', { name: 'Κυρ 8', selected: true })).toBeOnTheScreen();
+    });
+
+    it('jumps to a day tapped on the strip', async () => {
+      serve(cycle);
+      const user = userEvent.setup();
+      await renderMenu(new Date(2026, 10, 23, 13));
+      await screen.findByText('Φασολάδα');
+
+      await user.press(screen.getByRole('button', { name: 'Κυρ 29' }));
+
+      expect(screen.getByRole('button', { name: 'Κυρ 29', selected: true })).toBeOnTheScreen();
     });
   });
 });
