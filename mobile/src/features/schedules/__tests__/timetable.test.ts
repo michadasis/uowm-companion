@@ -1,6 +1,7 @@
 import type { ClassSession } from '../schema';
 import {
   byWeekday,
+  currentSemester,
   formatClassTime,
   minutesOf,
   nextClass,
@@ -138,5 +139,26 @@ describe('nowAndNext', () => {
 
   it('finds neither once the day is over', () => {
     expect(nowAndNext(day, 15 * 60)).toEqual({ nowIndex: -1, nextIndex: -1 });
+  });
+});
+
+describe('currentSemester', () => {
+  const winter = ['Α΄', 'Γ΄', 'Ε΄', 'Ζ΄', 'pde'];
+  const spring = ['Β΄', 'Δ΄', 'ΣΤ΄', 'Η΄', 'pde'];
+
+  it('keeps a semester the timetable offers', () => {
+    expect(currentSemester('Γ΄', winter)).toBe('Γ΄');
+    expect(currentSemester('pde', spring)).toBe('pde');
+  });
+
+  it('moves to the other half of the same year when the term changes', () => {
+    expect(currentSemester('Α΄', spring)).toBe('Β΄');
+    expect(currentSemester('ΣΤ΄', winter)).toBe('Ε΄');
+    expect(currentSemester("Ζ'", spring)).toBe('Η΄');
+  });
+
+  it('gives null for nothing saved, or a year the timetable has none of', () => {
+    expect(currentSemester(null, winter)).toBeNull();
+    expect(currentSemester('Θ΄', winter)).toBeNull();
   });
 });

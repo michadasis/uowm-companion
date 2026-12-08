@@ -12,6 +12,7 @@ import { useSettings } from '@/features/settings/store';
 import type { ClassSession } from './schema';
 import {
   byWeekday,
+  currentSemester,
   formatClassTime,
   groupOf,
   nowAndNext,
@@ -147,10 +148,10 @@ export function TimetableView({
   const setSemester = useSettings((s) => s.setSemester);
 
   const semesters = useMemo(() => semestersOf(classes), [classes]);
-  // Keep to the saved semester only while it is one these classes offer, so a
-  // stale pick from another department does not empty the screen.
-  const activeSemester =
-    !personalised && savedSemester && semesters.includes(savedSemester) ? savedSemester : null;
+  // Keep to the saved semester, or its pair in the other half of the year,
+  // only while these classes offer it, so a stale pick from another
+  // department does not empty the screen.
+  const activeSemester = personalised ? null : currentSemester(savedSemester, semesters);
   const shown = useMemo(
     () => (activeSemester ? classes.filter((c) => groupOf(c) === activeSemester) : classes),
     [classes, activeSemester],

@@ -32,6 +32,42 @@ export function semestersOf(classes: ClassSession[]): string[] {
   return seen;
 }
 
+// A semester's number by its letters: "Α΄" is 1, "ΣΤ΄" 6.
+const semesterNumbers: Record<string, number> = {
+  Α: 1,
+  Β: 2,
+  Γ: 3,
+  Δ: 4,
+  Ε: 5,
+  ΣΤ: 6,
+  Ϛ: 6,
+  Ζ: 7,
+  Η: 8,
+  Θ: 9,
+  Ι: 10,
+};
+
+/** A semester's number, from its label ("Γ΄", "Γ'", "ΣΤ΄"), or null. */
+export function semesterNumber(label: string): number | null {
+  const letters = /[Α-ΩϚ]+/u.exec(label)?.[0];
+  return letters ? (semesterNumbers[letters] ?? null) : null;
+}
+
+/**
+ * The semester to show for the one the student saved, among those a timetable
+ * offers. A student's year runs over two semesters, a winter & a spring one, so
+ * "Α΄" saved in the winter is "Β΄" in the spring's timetable, & back again. Null
+ * when neither is offered.
+ */
+export function currentSemester(saved: string | null, offered: string[]): string | null {
+  if (!saved) return null;
+  if (offered.includes(saved)) return saved;
+  const number = semesterNumber(saved);
+  if (number === null) return null;
+  const pair = number % 2 === 1 ? number + 1 : number - 1;
+  return offered.find((label) => semesterNumber(label) === pair) ?? null;
+}
+
 /** Minutes since midnight for an "HH:MM" time, or null when it is missing. */
 export function minutesOf(time?: string): number | null {
   if (!time) return null;

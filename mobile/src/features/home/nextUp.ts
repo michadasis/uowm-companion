@@ -1,6 +1,12 @@
 import { nextExam } from '@/features/schedules/nextExam';
 import type { ClassSession, Exam } from '@/features/schedules/schema';
-import { groupOf, nextClass, PDE_GROUP } from '@/features/schedules/timetable';
+import {
+  currentSemester,
+  groupOf,
+  nextClass,
+  PDE_GROUP,
+  semestersOf,
+} from '@/features/schedules/timetable';
 import type { UpcomingClass } from '@/features/schedules/timetable';
 import { filterByCourses, selectedCourseKeys } from '@/features/universis/match';
 import type { StudentCourse } from '@/features/universis/types';
@@ -64,11 +70,18 @@ export function pickNextUp({
   classes,
   exams,
   courses,
-  semester,
+  semester: saved,
   now = new Date(),
   isTeachingDay,
 }: NextUpInput): NextUp {
   const keys = courses ? personalKeys(courses) : null;
+  // The saved semester, or its pair in this half of the year ("Α΄" saved in
+  // the winter is "Β΄" in the spring), among those the schedules offer.
+  const offered = [
+    ...semestersOf(classes),
+    ...exams.flatMap((exam) => (exam.semester ? semesterLetters(exam.semester) : [])),
+  ];
+  const semester = currentSemester(saved, offered) ?? saved;
   if (!keys && !semester) return { kind: 'none', personalised: false };
 
   const pde = semester === PDE_GROUP;
