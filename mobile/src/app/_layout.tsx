@@ -17,6 +17,7 @@ import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { ThemeProvider, useTheme } from '@/design';
+import { hydrateEclassLink } from '@/features/eclass/link';
 import { NotificationsBridge } from '@/features/notifications/NotificationsBridge';
 import { useSettings, useSettingsHydrated } from '@/features/settings/store';
 import { AnimatedSplash } from '@/features/splash/AnimatedSplash';
@@ -68,6 +69,7 @@ export default function RootLayout() {
 
   useEffect(() => connectQueryClientToDevice(), []);
   useEffect(() => void hydrateUniversisAuth(), []);
+  useEffect(() => void hydrateEclassLink(), []);
   const [splashShown, setSplashShown] = useState(true);
 
   // A font that fails to load is not worth a blank screen: the system font
@@ -92,6 +94,8 @@ export default function RootLayout() {
                 <Stack.Screen name="grades" />
                 <Stack.Screen name="calendar" />
                 <Stack.Screen name="course" />
+                <Stack.Screen name="eclass-login" options={{ presentation: 'modal' }} />
+                <Stack.Screen name="eclass-announcement" />
                 <Stack.Screen name="design-system" />
               </Stack.Protected>
               {/* Open to both: a first launch signs in to find the department. */}

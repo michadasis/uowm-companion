@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import type { Href } from 'expo-router';
@@ -16,6 +17,7 @@ import {
   Text,
 } from '@/design';
 import { openExternal } from '@/features/content/links';
+import { useEclassLink } from '@/features/eclass/link';
 import { describeDepartment } from '@/features/departments/describe';
 import { findDepartment, useDirectory } from '@/features/departments/useDirectory';
 import { services } from '@/features/links/services';
@@ -38,6 +40,12 @@ export default function MoreScreen() {
   const setLanguage = useSettings((settings) => settings.setLanguage);
   const department = findDepartment(directory, departmentId);
   const universis = useStudentCourses();
+  const eclass = useEclassLink((s) => s.link);
+  const queryClient = useQueryClient();
+  const disconnectEclass = async () => {
+    await useEclassLink.getState().forget();
+    queryClient.removeQueries({ queryKey: ['eclass'] });
+  };
   // While linked, the department is the one Universis records: not changed by hand.
   const universisDepartment = useSavedCourses((s) => s.departmentId);
   const locked = universis.connected || universis.expired ? universisDepartment !== null : false;
@@ -108,6 +116,25 @@ export default function MoreScreen() {
               trailing="chevron"
               onPress={() => router.push('/universis-login' as Href)}
               testID="more-universis-connect"
+            />
+          )}
+          {eclass ? (
+            <ListRow
+              icon="eclass"
+              title={t('eclass.link.linked')}
+              subtitle={t('eclass.link.linkedHint', { count: eclass.courses.length })}
+              value={t('eclass.link.signOut')}
+              onPress={() => void disconnectEclass()}
+              testID="more-eclass-signout"
+            />
+          ) : (
+            <ListRow
+              icon="eclass"
+              title={t('eclass.link.title')}
+              subtitle={t('eclass.link.hint')}
+              trailing="chevron"
+              onPress={() => router.push('/eclass-login' as Href)}
+              testID="more-eclass-connect"
             />
           )}
         </Card>
