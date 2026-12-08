@@ -3,6 +3,7 @@ import { ScrollView } from 'react-native';
 
 import { createStyles, Screen } from '@/design';
 import { findDepartment, useDirectory } from '@/features/departments/useDirectory';
+import { DeadlinesSection } from '@/features/eclass/DeadlinesSection';
 import {
   LatestAnnouncementsSection,
   NextUpSection,
@@ -62,6 +63,7 @@ export default function HomeScreen() {
           <>
             <QuickLinks />
             <NextUpSection scope={departmentId} city={department?.city ?? null} now={now} />
+            <DeadlinesSection now={now} />
             <GradesSection />
             <TodayMenuSection city={department?.city ?? null} />
             <LatestAnnouncementsSection scope={departmentId} />
