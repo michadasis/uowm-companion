@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react-native';
+import { render, screen, userEvent } from '@testing-library/react-native';
 import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 
@@ -117,20 +117,26 @@ describe('NextUpSection', () => {
     expect(screen.queryByText('Ηλεκτρονική')).not.toBeOnTheScreen();
   });
 
-  it('asks the student to pick a semester when it cannot tell whose schedule it is', async () => {
+  it('asks the student’s semester when it cannot tell whose schedule it is, & takes it there', async () => {
     respond({
       '/api/exams': schedule('exams', []),
       '/api/timetable': schedule('timetable', [
         { course: 'Φυσική', day: tomorrow, startTime: '11:00', endTime: '12:00', semester: 'Α΄' },
+        { course: 'Δίκτυα', day: tomorrow, startTime: '09:00', endTime: '11:00', semester: 'Γ΄' },
       ]),
     });
     await renderSection(<NextUpSection scope="cs" city="kastoria" />);
 
     expect(
       await screen.findByText(
-        'Διάλεξε εξάμηνο στο Ωρολόγιο ή σύνδεσε το Universis, για να βλέπεις εδώ το επόμενο μάθημά σου.',
+        'Σε ποιο εξάμηνο είσαι; Διάλεξέ το, ή σύνδεσε το Universis, για να βλέπεις εδώ το επόμενο μάθημά σου.',
       ),
     ).toBeOnTheScreen();
+    await userEvent.setup().press(screen.getByTestId('home-semester-Α΄'));
+
+    expect(useSettings.getState().semester).toBe('Α΄');
+    expect(await screen.findByText('Φυσική')).toBeOnTheScreen();
+    expect(screen.queryByText('Δίκτυα')).toBeNull();
   });
 });
 

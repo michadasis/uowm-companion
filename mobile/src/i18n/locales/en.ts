@@ -34,6 +34,16 @@ export const en: Messages = {
     start: 'Get started',
     language: 'Language',
   },
+  semesterPicker: {
+    title: 'Which semester are you in?',
+    subtitle:
+      'You will see its classes and exams. In the spring it moves on by itself to the next semester of the same year.',
+    pde: 'Teaching Proficiency Programme',
+    loading: 'Loading semesters…',
+    unavailable: 'The department’s semesters did not load. You can pick it later in the Timetable.',
+    later: 'I’ll pick it later',
+    continue: 'Continue',
+  },
   departmentPicker: {
     fromUniversis: 'Find my department from Universis',
     orPick: 'or pick it from the list',
@@ -90,7 +100,7 @@ export const en: Messages = {
       title: 'Next up',
       empty: 'Your next class or exam will show up here.',
       personalise:
-        'Pick a semester in the Timetable or connect Universis to see your next class here.',
+        'Which semester are you in? Pick it, or connect Universis, to see your next class here.',
       today: 'Today',
       tomorrow: 'Tomorrow',
       now: 'Now',

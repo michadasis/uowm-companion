@@ -71,9 +71,17 @@ describe('first launch', () => {
 
     await user.press(screen.getByRole('button', { name: 'Συνέχεια' }));
 
+    // The semester comes next; with no timetable to offer one, it is left
+    // for later, & the department is stored only then.
+    expect(await screen.findByTestId('onboarding-semester-screen')).toBeOnTheScreen();
+    expect(screen.getByTestId('semester-unavailable')).toBeOnTheScreen();
+    expect(useSettings.getState().departmentId).toBeNull();
+    await user.press(screen.getByRole('button', { name: 'Θα το διαλέξω αργότερα' }));
+
     expect(await screen.findByTestId('home-screen')).toBeOnTheScreen();
     expect(router.getPathname()).toBe('/');
     expect(useSettings.getState().departmentId).toBe('cs');
+    expect(useSettings.getState().semester).toBeNull();
     expect(screen.getByTestId('home-today')).toHaveTextContent(/Πληροφορικής/);
   });
 

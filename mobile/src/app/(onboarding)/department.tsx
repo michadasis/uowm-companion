@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -6,7 +6,6 @@ import { View } from 'react-native';
 import { Button, createStyles, NavBar, Screen, ScreenTitle, Text } from '@/design';
 import { DepartmentPicker } from '@/features/departments/DepartmentPicker';
 import { useDirectory } from '@/features/departments/useDirectory';
-import { useSettings } from '@/features/settings/store';
 import { haptics } from '@/lib/haptics';
 
 export default function OnboardingDepartmentScreen() {
@@ -14,8 +13,7 @@ export default function OnboardingDepartmentScreen() {
   const router = useRouter();
   const styles = useStyles();
   const directory = useDirectory();
-  const setDepartment = useSettings((settings) => settings.setDepartment);
-  // The choice is only saved on Continue. Saving it on the first tap would
+  // The choice is only saved after the semester step. Saving it on the first tap would
   // end onboarding before the student had a chance to correct a slip.
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const { universis } = useLocalSearchParams<{ universis?: string }>();
@@ -62,10 +60,10 @@ export default function OnboardingDepartmentScreen() {
           disabled={selectedId === null}
           onPress={() => {
             if (selectedId === null) return;
-            haptics.success();
-            // Choosing a department is what ends onboarding: the root layout
-            // swaps to the tabs as soon as one is stored.
-            setDepartment(selectedId);
+            haptics.selection();
+            // The semester comes next; the department is stored with it, as
+            // storing it is what ends onboarding.
+            router.push({ pathname: '/semester', params: { dept: selectedId } } as unknown as Href);
           }}
           testID="department-continue"
         />

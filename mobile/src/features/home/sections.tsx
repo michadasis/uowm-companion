@@ -1,9 +1,10 @@
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import {
   Card,
+  Chip,
   createStyles,
   Icon,
   ListRow,
@@ -17,7 +18,12 @@ import { useAnnouncements } from '@/features/announcements/useAnnouncements';
 import { isoDay, isTeachingDay } from '@/features/calendar/status';
 import { useCalendar } from '@/features/calendar/useCalendar';
 import { formatDayHeading } from '@/features/schedules/agenda';
-import { formatClassTime, weekdayLabel } from '@/features/schedules/timetable';
+import {
+  formatClassTime,
+  PDE_GROUP,
+  semestersOf,
+  weekdayLabel,
+} from '@/features/schedules/timetable';
 import { useSchedule } from '@/features/schedules/useSchedule';
 import { daysForDate } from '@/features/menu/cycle';
 import { closureMessage, closureOn } from '@/features/menu/closure';
@@ -26,6 +32,8 @@ import { useMenu, todayName } from '@/features/menu/useMenu';
 import { useSettings } from '@/features/settings/store';
 import type { Language } from '@/features/settings/store';
 import { useStudentCourses } from '@/features/universis/useStudentCourses';
+import { displayNumeral } from '@/lib/greek';
+import { haptics } from '@/lib/haptics';
 
 import { EmptyHint } from './EmptyHint';
 import { pickNextUp } from './nextUp';
@@ -124,7 +132,9 @@ export function NextUpSection({
   const timetable = useSchedule(scope, 'timetable');
   const { data: calendar } = useCalendar();
   const semester = useSettings((s) => s.semester);
+  const setSemester = useSettings((s) => s.setSemester);
   const { courses } = useStudentCourses();
+  const styles = useStyles();
 
   const next = pickNextUp({
     classes: timetable.data?.classes ?? [],
@@ -173,12 +183,38 @@ export function NextUpSection({
         onPress={() => router.push({ pathname: '/schedule', params: { kind: 'exams' } })}
       />
     );
+  } else if (next.personalised) {
+    body = <EmptyHint icon="schedule" text={t('home.nextUp.empty')} />;
   } else {
+    // The semester is picked right here, from those the timetable offers.
+    const semesters = semestersOf(timetable.data?.classes ?? []);
     body = (
-      <EmptyHint
-        icon="schedule"
-        text={next.personalised ? t('home.nextUp.empty') : t('home.nextUp.personalise')}
-      />
+      <EmptyHint icon="schedule" text={t('home.nextUp.personalise')}>
+        {semesters.length > 0 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chips}
+          >
+            {semesters.map((option) => (
+              <Chip
+                key={option}
+                label={
+                  option === PDE_GROUP
+                    ? t('schedule.timetableView.pde')
+                    : displayNumeral(t('schedule.semester', { semester: option }))
+                }
+                selected={false}
+                onPress={() => {
+                  haptics.selection();
+                  setSemester(option);
+                }}
+                testID={`home-semester-${option}`}
+              />
+            ))}
+          </ScrollView>
+        ) : null}
+      </EmptyHint>
     );
   }
 
@@ -286,6 +322,9 @@ export function LatestAnnouncementsSection({ scope }: { scope: string }) {
 }
 
 const useStyles = createStyles((theme) => ({
+  chips: {
+    gap: theme.spacing[2],
+  },
   card: {
     marginHorizontal: theme.spacing[4],
     gap: theme.spacing[2],
