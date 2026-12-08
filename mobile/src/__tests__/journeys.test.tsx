@@ -178,7 +178,7 @@ describe('a returning student', () => {
     const { user } = await launch();
     await screen.findByTestId('home-screen');
 
-    await user.press(screen.getByRole('tab', { name: 'Νέα' }));
+    await user.press(screen.getByRole('tab', { name: 'Ανακοινώσεις' }));
     expect(await screen.findByTestId('announcements-screen')).toBeOnTheScreen();
 
     await user.press(screen.getByRole('tab', { name: 'Πρόγραμμα' }));

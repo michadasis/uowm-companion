@@ -149,6 +149,9 @@ export function ScheduleView({ scope, kind }: ScheduleViewProps) {
         ? 'fileXls'
         : 'fileDoc';
   // The source document, one slim line: the student came for the classes.
+  // Over its name, what it is, or what a tap does where its name says that.
+  const kindLabel = t(`schedule.original.${kind}`);
+  const sameName = kindLabel.toLocaleLowerCase() === document.label.trim().toLocaleLowerCase();
   const documentCard = (
     <PressableScale
       accessibilityRole="link"
@@ -159,7 +162,7 @@ export function ScheduleView({ scope, kind }: ScheduleViewProps) {
       <Icon name={fileIcon} size={18} color="textSubtle" />
       <View style={styles.sourceText}>
         <Text variant="caption" color="textSubtle" numberOfLines={1}>
-          {t(`schedule.original.${kind}`)}
+          {sameName ? t('schedule.viewDocument') : kindLabel}
         </Text>
         <Text variant="label" numberOfLines={1}>
           {document.label}

@@ -7,7 +7,7 @@ export const en: Messages = {
   },
   tabs: {
     home: 'Home',
-    announcements: 'News',
+    announcements: 'Announcements',
     schedule: 'Schedule',
     menu: 'Menu',
     more: 'More',
@@ -49,7 +49,7 @@ export const en: Messages = {
     orPick: 'or pick it from the list',
     universisUnmatched: 'We could not find your department on Universis. Pick it from the list.',
     title: 'Which department are you in?',
-    subtitle: 'The app adapts to it. You can change it at any time in the settings.',
+    subtitle: 'The app adapts to it. You can change it at any time under “More”.',
     settingsTitle: 'My department',
     searchPlaceholder: 'Search departments',
     clearSearch: 'Clear search',
