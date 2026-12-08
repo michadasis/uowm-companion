@@ -191,6 +191,20 @@ describe('a returning student', () => {
     expect(await screen.findByTestId('more-screen')).toBeOnTheScreen();
   });
 
+  it('reaches the grades & the academic calendar from the More tab', async () => {
+    const { router, user } = await launch();
+    await screen.findByTestId('home-screen');
+
+    await user.press(screen.getByRole('tab', { name: 'Περισσότερα' }));
+    await user.press(await screen.findByTestId('more-calendar'));
+    expect(await screen.findByTestId('calendar-screen')).toBeOnTheScreen();
+    expect(router.getPathname()).toBe('/calendar');
+
+    await user.press(screen.getByRole('button', { name: 'Πίσω' }));
+    await user.press(await screen.findByTestId('more-grades'));
+    expect(await screen.findByTestId('grades-screen')).toBeOnTheScreen();
+  });
+
   it('changes department from the More tab', async () => {
     const { router, user } = await launch();
     await screen.findByTestId('home-screen');

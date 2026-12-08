@@ -7,6 +7,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import {
   Card,
   createStyles,
+  Icon,
   ListRow,
   Screen,
   ScreenTitle,
@@ -14,8 +15,10 @@ import {
   SegmentedControl,
   Text,
 } from '@/design';
+import { openExternal } from '@/features/content/links';
 import { describeDepartment } from '@/features/departments/describe';
 import { findDepartment, useDirectory } from '@/features/departments/useDirectory';
+import { services } from '@/features/links/services';
 import { useSettings } from '@/features/settings/store';
 import type { Language } from '@/features/settings/store';
 import { useSavedCourses } from '@/features/universis/saved';
@@ -66,6 +69,26 @@ export default function MoreScreen() {
 
         <SectionHeader title={t('more.studies.section')} />
         <Card padded={false} style={styles.card}>
+          <ListRow
+            icon="grades"
+            title={t('more.studies.grades')}
+            subtitle={
+              universis.courses !== undefined
+                ? t('more.studies.gradesHint')
+                : t('more.studies.gradesConnect')
+            }
+            trailing="chevron"
+            onPress={() => router.push('/grades' as Href)}
+            testID="more-grades"
+          />
+          <ListRow
+            icon="calendar"
+            title={t('more.studies.calendar')}
+            subtitle={t('more.studies.calendarHint')}
+            trailing="chevron"
+            onPress={() => router.push('/calendar' as Href)}
+            testID="more-calendar"
+          />
           {/* The link lives here, out of the way, rather than on the schedule. */}
           {universis.connected ? (
             <ListRow
@@ -86,6 +109,33 @@ export default function MoreScreen() {
               testID="more-universis-connect"
             />
           )}
+        </Card>
+
+        <SectionHeader title={t('more.links.section')} />
+        <Card padded={false} style={styles.card}>
+          {services.map((service) => (
+            <ListRow
+              key={service.id}
+              icon={service.icon}
+              title={t(`services.${service.id}.name`)}
+              subtitle={t(`services.${service.id}.hint`)}
+              trailing={<Icon name="externalLink" size={18} color="textSubtle" />}
+              accessibilityRole="link"
+              onPress={() => openExternal(service.url)}
+              testID={`more-link-${service.id}`}
+            />
+          ))}
+          {department ? (
+            <ListRow
+              icon="website"
+              title={t('more.links.departmentSite')}
+              subtitle={department.website.replace(/^https?:\/\//, '').replace(/\/$/, '')}
+              trailing={<Icon name="externalLink" size={18} color="textSubtle" />}
+              accessibilityRole="link"
+              onPress={() => openExternal(department.website)}
+              testID="more-link-department"
+            />
+          ) : null}
         </Card>
 
         <SectionHeader title={t('more.appearance.section')} />

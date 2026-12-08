@@ -336,6 +336,14 @@ export const en: Messages = {
       universisLinkedHint: 'Linked. The schedule shows your courses.',
       gradesHint: 'From Universis, saved on your device',
     },
+      grades: 'Grades',
+      gradesConnect: 'Connect Universis to see your grades here',
+      calendar: 'Academic calendar',
+      calendarHint: 'The year’s exams, breaks and holidays',
+    },
+    links: {
+      section: 'Useful links',
+      departmentSite: 'Department website',
     department: {
       fromUniversis: 'From Universis',
       section: 'My department',

@@ -335,6 +335,14 @@ export const el = {
       universisLinkedHint: 'Συνδεδεμένο. Το πρόγραμμα δείχνει τα μαθήματά σου.',
       gradesHint: 'Από το Universis, αποθηκευμένοι στη συσκευή σου',
     },
+      grades: 'Βαθμολογίες',
+      gradesConnect: 'Σύνδεσε το Universis για να βλέπεις εδώ τους βαθμούς σου',
+      calendar: 'Ακαδημαϊκό ημερολόγιο',
+      calendarHint: 'Εξεταστικές, διακοπές και αργίες της χρονιάς',
+    },
+    links: {
+      section: 'Χρήσιμοι σύνδεσμοι',
+      departmentSite: 'Ιστοσελίδα τμήματος',
     department: {
       fromUniversis: 'Από το Universis',
       section: 'Το τμήμα μου',
