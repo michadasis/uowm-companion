@@ -55,6 +55,20 @@ const config: ExpoConfig = {
     ['expo-notifications', { icon: './assets/adaptive-icon-monochrome.png', color: '#B45309' }],
     'expo-background-task',
     [
+      'expo-build-properties',
+      {
+        android: {
+          // WorkManager, behind the background check, keeps its jobs in a Room
+          // database it opens by reflection; R8 would strip the constructor
+          // that finds it, & the release build would crash on launch.
+          extraProguardRules: [
+            '-keep class * extends androidx.room.RoomDatabase { <init>(); }',
+            '-keep class androidx.work.impl.WorkDatabase_Impl { *; }',
+          ].join('\n'),
+        },
+      },
+    ],
+    [
       'expo-splash-screen',
       {
         backgroundColor: '#FAF7F2',
