@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import type { Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -15,6 +16,7 @@ import {
 } from '@/design';
 import { formatListDate } from '@/features/announcements/format';
 import { useAnnouncements } from '@/features/announcements/useAnnouncements';
+import { examPeriodStatus, formatRange } from '@/features/calendar/entries';
 import { isoDay, isTeachingDay } from '@/features/calendar/status';
 import { useCalendar } from '@/features/calendar/useCalendar';
 import { formatDayHeading } from '@/features/schedules/agenda';
@@ -161,15 +163,50 @@ export function NextUpSection({
           : daysAhead < 7
             ? weekdayLabel(session.day ?? 1, language)
             : (formatDayHeading(isoDay(date), language) ?? '');
+    const openTimetable = () =>
+      router.push({ pathname: '/schedule', params: { kind: 'timetable' } });
     body = (
-      <NextCard
-        time={session.startTime ?? formatClassTime(session) ?? '—'}
-        when={when}
-        title={session.course}
-        room={session.room ?? undefined}
-        teacher={session.teacher ?? undefined}
-        onPress={() => router.push({ pathname: '/schedule', params: { kind: 'timetable' } })}
-      />
+      <View style={styles.stack}>
+        <NextCard
+          time={session.startTime ?? formatClassTime(session) ?? '—'}
+          when={when}
+          title={session.course}
+          room={session.room ?? undefined}
+          teacher={session.teacher ?? undefined}
+          onPress={openTimetable}
+        />
+        {/* The rest of that day, a line each: the day at a glance. */}
+        {next.later.length > 0 ? (
+          <Card
+            padded={false}
+            onPress={openTimetable}
+            accessibilityLabel={t('home.nextUp.later')}
+            style={styles.card}
+            testID="home-later"
+          >
+            <Text variant="caption" color="textSubtle" style={styles.laterTitle}>
+              {t('home.nextUp.later')}
+            </Text>
+            {next.later.map((later) => (
+              <View key={`${later.course}:${later.startTime}`} style={styles.laterRow}>
+                <Text variant="label" color="primary" style={styles.laterTime}>
+                  {later.startTime}
+                </Text>
+                <View style={styles.laterCourse}>
+                  <Text variant="callout" numberOfLines={2}>
+                    {later.course}
+                  </Text>
+                  {later.room ? (
+                    <Text variant="caption" color="textSubtle" numberOfLines={1}>
+                      {later.room}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+            ))}
+          </Card>
+        ) : null}
+      </View>
     );
   } else if (next.kind === 'exam') {
     const { exam } = next;
@@ -218,10 +255,44 @@ export function NextUpSection({
     );
   }
 
+  // The exam period under way, or counted down to once it is near.
+  const examPeriod = calendar ? examPeriodStatus(calendar, now) : null;
+  const examLine = examPeriod
+    ? examPeriod.state === 'ongoing'
+      ? t('academicCalendar.examsOngoing', {
+          name: examPeriod.period.name,
+          until: t('academicCalendar.until', {
+            date: formatRange(examPeriod.period.to, examPeriod.period.to, language),
+          }),
+        })
+      : t('academicCalendar.examsComing', {
+          name: examPeriod.period.name,
+          when: t('academicCalendar.inDays', { count: examPeriod.days }),
+        })
+    : null;
+
   return (
     <View>
       <SectionHeader title={t('home.nextUp.title')} />
-      {body}
+      <View style={styles.stack}>
+        {body}
+        {examLine ? (
+          <Card
+            onPress={() => router.push('/calendar' as Href)}
+            accessibilityLabel={examLine}
+            style={styles.card}
+            testID="home-exam-period"
+          >
+            <View style={styles.examLine}>
+              <Icon name="calendar" size={18} color="primary" />
+              <Text variant="callout" style={styles.metaText}>
+                {examLine}
+              </Text>
+              <Icon name="forward" size={16} color="textSubtle" />
+            </View>
+          </Card>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -322,6 +393,32 @@ export function LatestAnnouncementsSection({ scope }: { scope: string }) {
 }
 
 const useStyles = createStyles((theme) => ({
+  stack: {
+    gap: theme.spacing[2],
+  },
+  laterTitle: {
+    paddingHorizontal: theme.spacing[4],
+    paddingTop: theme.spacing[3],
+  },
+  laterRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: theme.spacing[3],
+    paddingHorizontal: theme.spacing[4],
+    paddingVertical: theme.spacing[2],
+  },
+  laterTime: {
+    width: 44,
+  },
+  laterCourse: {
+    flex: 1,
+    gap: 2,
+  },
+  examLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing[3],
+  },
   chips: {
     gap: theme.spacing[2],
   },

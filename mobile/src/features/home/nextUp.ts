@@ -3,6 +3,7 @@ import type { ClassSession, Exam } from '@/features/schedules/schema';
 import {
   currentSemester,
   groupOf,
+  minutesOf,
   nextClass,
   PDE_GROUP,
   semestersOf,
@@ -12,7 +13,8 @@ import { filterByCourses, selectedCourseKeys } from '@/features/universis/match'
 import type { StudentCourse } from '@/features/universis/types';
 
 export type NextUp =
-  | { kind: 'class'; upcoming: UpcomingClass }
+  /** `later`: the student's classes after it the same day, in order. */
+  | { kind: 'class'; upcoming: UpcomingClass; later: ClassSession[] }
   | { kind: 'exam'; exam: Exam }
   /** Nothing to show; `personalised` says whether the app knows whose schedule this is. */
   | { kind: 'none'; personalised: boolean };
@@ -107,6 +109,15 @@ export function pickNextUp({
   if (examIsAhead && (!upcoming || examMinutes <= upcoming.minutesUntil)) {
     return { kind: 'exam', exam };
   }
-  if (upcoming) return { kind: 'class', upcoming };
+  if (upcoming) {
+    const start = minutesOf(upcoming.session.startTime) ?? 0;
+    const later = myClasses
+      .filter(
+        (session) =>
+          session.day === upcoming.session.day && (minutesOf(session.startTime) ?? -1) > start,
+      )
+      .sort((a, b) => (minutesOf(a.startTime) ?? 0) - (minutesOf(b.startTime) ?? 0));
+    return { kind: 'class', upcoming, later };
+  }
   return { kind: 'none', personalised: true };
 }

@@ -84,6 +84,37 @@ describe('NextUpSection', () => {
     expect(screen.queryByText('Μεταγλωττιστές')).not.toBeOnTheScreen();
   });
 
+  it('lists the rest of that day after the next class', async () => {
+    useSettings.setState({ semester: 'Α΄' });
+    respond({
+      '/api/exams': schedule('exams', []),
+      '/api/timetable': schedule('timetable', [
+        { course: 'Φυσική', day: tomorrow, startTime: '11:00', endTime: '13:00', semester: 'Α΄' },
+        {
+          course: 'Ηλεκτρονική',
+          day: tomorrow,
+          startTime: '09:00',
+          endTime: '11:00',
+          semester: 'Α΄',
+        },
+        {
+          course: 'Γραμμική Άλγεβρα',
+          day: tomorrow,
+          startTime: '15:00',
+          endTime: '17:00',
+          semester: 'Α΄',
+          room: 'Α2',
+        },
+      ]),
+    });
+    await renderSection(<NextUpSection scope="cs" city="kastoria" />);
+
+    // The first of the day leads, the others follow in order.
+    expect(await screen.findByText('Ηλεκτρονική')).toBeOnTheScreen();
+    const later = screen.getByTestId('home-later');
+    expect(later).toHaveTextContent(/11:00Φυσική.*15:00Γραμμική ΆλγεβραΑ2/);
+  });
+
   it('shows an exam of the semester when it comes before any class', async () => {
     useSettings.setState({ semester: 'Δ΄' });
     const soon = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);

@@ -9,6 +9,7 @@ import {
   TodayMenuSection,
 } from '@/features/home/sections';
 import { GradesSection } from '@/features/home/GradesSection';
+import { QuickLinks } from '@/features/home/QuickLinks';
 import { toneOfDay, TodayHero, useToday } from '@/features/home/TodayHero';
 import { useSettings } from '@/features/settings/store';
 import type { Language } from '@/features/settings/store';
@@ -59,6 +60,7 @@ export default function HomeScreen() {
 
         {departmentId ? (
           <>
+            <QuickLinks />
             <NextUpSection scope={departmentId} city={department?.city ?? null} now={now} />
             <GradesSection />
             <TodayMenuSection city={department?.city ?? null} />

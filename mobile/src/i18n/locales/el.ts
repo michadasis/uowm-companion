@@ -97,6 +97,7 @@ export const el = {
     },
     nextUp: {
       title: 'Επόμενο',
+      later: 'Μετά, την ίδια μέρα',
       empty: 'Το επόμενο μάθημα ή η επόμενη εξέτασή σου θα εμφανίζεται εδώ.',
       personalise:
         'Σε ποιο εξάμηνο είσαι; Διάλεξέ το, ή σύνδεσε το Universis, για να βλέπεις εδώ το επόμενο μάθημά σου.',
@@ -116,7 +117,6 @@ export const el = {
       empty: 'Οι νεότερες ανακοινώσεις του τμήματός σου θα εμφανίζονται εδώ.',
     },
   },
-  calendar: {
   services: {
     eclass: { name: 'eClass', hint: 'Τα μαθήματα, οι εργασίες και το υλικό τους' },
     students: { name: 'Φοιτητολόγιο', hint: 'Δηλώσεις, βαθμοί και πιστοποιητικά' },
@@ -141,6 +141,7 @@ export const el = {
     examsComing: '{{name}} {{when}}',
     examsOngoing: '{{name}}, {{until}}',
   },
+  calendar: {
     tomorrow: 'αύριο',
     off: {
       exams: 'Εξεταστική περίοδος',
@@ -334,7 +335,6 @@ export const el = {
       universisLinked: 'Universis',
       universisLinkedHint: 'Συνδεδεμένο. Το πρόγραμμα δείχνει τα μαθήματά σου.',
       gradesHint: 'Από το Universis, αποθηκευμένοι στη συσκευή σου',
-    },
       grades: 'Βαθμολογίες',
       gradesConnect: 'Σύνδεσε το Universis για να βλέπεις εδώ τους βαθμούς σου',
       calendar: 'Ακαδημαϊκό ημερολόγιο',
@@ -343,6 +343,7 @@ export const el = {
     links: {
       section: 'Χρήσιμοι σύνδεσμοι',
       departmentSite: 'Ιστοσελίδα τμήματος',
+    },
     department: {
       fromUniversis: 'Από το Universis',
       section: 'Το τμήμα μου',

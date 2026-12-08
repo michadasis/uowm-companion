@@ -98,6 +98,7 @@ export const en: Messages = {
     },
     nextUp: {
       title: 'Next up',
+      later: 'Later that day',
       empty: 'Your next class or exam will show up here.',
       personalise:
         'Which semester are you in? Pick it, or connect Universis, to see your next class here.',
@@ -117,7 +118,6 @@ export const en: Messages = {
       empty: "Your department's newest announcements will show up here.",
     },
   },
-  calendar: {
   services: {
     eclass: { name: 'eClass', hint: 'Your courses, assignments and their material' },
     students: { name: 'Student records', hint: 'Course registration, grades and certificates' },
@@ -142,6 +142,7 @@ export const en: Messages = {
     examsComing: '{{name}} {{when}}',
     examsOngoing: '{{name}}, {{until}}',
   },
+  calendar: {
     tomorrow: 'tomorrow',
     off: {
       exams: 'Exam period',
@@ -335,7 +336,6 @@ export const en: Messages = {
       universisLinked: 'Universis',
       universisLinkedHint: 'Linked. The schedule shows your courses.',
       gradesHint: 'From Universis, saved on your device',
-    },
       grades: 'Grades',
       gradesConnect: 'Connect Universis to see your grades here',
       calendar: 'Academic calendar',
@@ -344,6 +344,7 @@ export const en: Messages = {
     links: {
       section: 'Useful links',
       departmentSite: 'Department website',
+    },
     department: {
       fromUniversis: 'From Universis',
       section: 'My department',
