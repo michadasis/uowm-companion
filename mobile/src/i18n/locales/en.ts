@@ -118,6 +118,30 @@ export const en: Messages = {
     },
   },
   calendar: {
+  services: {
+    eclass: { name: 'eClass', hint: 'Your courses, assignments and their material' },
+    students: { name: 'Student records', hint: 'Course registration, grades and certificates' },
+    webmail: { name: 'Webmail', hint: 'Your university email' },
+    eudoxus: { name: 'Eudoxus', hint: 'The semester’s textbooks' },
+  },
+  academicCalendar: {
+    title: 'Academic calendar',
+    today: 'Today',
+    source: 'The university’s academic calendar',
+    showPast: 'Show past dates',
+    kinds: {
+      teaching: 'Classes',
+      exams: 'Exams',
+      resits: 'Resits',
+      break: 'Break',
+      holiday: 'Holiday',
+    },
+    inDays_one: 'tomorrow',
+    inDays_other: 'in {{count}} days',
+    until: 'until {{date}}',
+    examsComing: '{{name}} {{when}}',
+    examsOngoing: '{{name}}, {{until}}',
+  },
     tomorrow: 'tomorrow',
     off: {
       exams: 'Exam period',

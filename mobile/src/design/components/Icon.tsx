@@ -46,6 +46,14 @@ const icons = {
   fileXls: glyphs.FileXlsIcon,
   filePpt: glyphs.FilePptIcon,
   file: glyphs.FileIcon,
+  // The university's own services, linked from Home & More.
+  eclass: glyphs.BooksIcon,
+  mail: glyphs.EnvelopeSimpleIcon,
+  books: glyphs.BookOpenIcon,
+  website: glyphs.GlobeIcon,
+  student: glyphs.StudentIcon,
+  calendar: glyphs.CalendarCheckIcon,
+  notifications: glyphs.BellIcon,
 } as const;
 
 export type IconName = keyof typeof icons;

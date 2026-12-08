@@ -117,6 +117,30 @@ export const el = {
     },
   },
   calendar: {
+  services: {
+    eclass: { name: 'eClass', hint: 'Τα μαθήματα, οι εργασίες και το υλικό τους' },
+    students: { name: 'Φοιτητολόγιο', hint: 'Δηλώσεις, βαθμοί και πιστοποιητικά' },
+    webmail: { name: 'Webmail', hint: 'Το πανεπιστημιακό σου email' },
+    eudoxus: { name: 'Εύδοξος', hint: 'Τα συγγράμματα του εξαμήνου' },
+  },
+  academicCalendar: {
+    title: 'Ακαδημαϊκό ημερολόγιο',
+    today: 'Σήμερα',
+    source: 'Το ακαδημαϊκό ημερολόγιο του πανεπιστημίου',
+    showPast: 'Εμφάνιση όσων πέρασαν',
+    kinds: {
+      teaching: 'Μαθήματα',
+      exams: 'Εξεταστική',
+      resits: 'Επαναληπτική',
+      break: 'Διακοπή',
+      holiday: 'Αργία',
+    },
+    inDays_one: 'αύριο',
+    inDays_other: 'σε {{count}} μέρες',
+    until: 'έως {{date}}',
+    examsComing: '{{name}} {{when}}',
+    examsOngoing: '{{name}}, {{until}}',
+  },
     tomorrow: 'αύριο',
     off: {
       exams: 'Εξεταστική περίοδος',
