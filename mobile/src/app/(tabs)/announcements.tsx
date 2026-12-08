@@ -4,9 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { Screen, ScreenTitle, SegmentedControl } from '@/design';
 import { AnnouncementsFeed } from '@/features/announcements/AnnouncementsFeed';
 import { universityScope } from '@/features/announcements/useAnnouncements';
+import { EclassFeed } from '@/features/eclass/EclassFeed';
 import { useSettings } from '@/features/settings/store';
 
-type Feed = 'department' | 'university';
+type Feed = 'department' | 'courses' | 'university';
 
 export default function AnnouncementsScreen() {
   const { t } = useTranslation();
@@ -25,6 +26,7 @@ export default function AnnouncementsScreen() {
           accessibilityLabel={t('announcements.title')}
           options={[
             { value: 'department', label: t('announcements.feeds.department') },
+            { value: 'courses', label: t('eclass.announcements.tab') },
             { value: 'university', label: t('announcements.feeds.university') },
           ]}
           value={feed}
@@ -33,7 +35,7 @@ export default function AnnouncementsScreen() {
         />
       </ScreenTitle>
       {/* Keyed by scope so switching feeds resets the list to the top. */}
-      <AnnouncementsFeed key={scope} scope={scope} />
+      {feed === 'courses' ? <EclassFeed /> : <AnnouncementsFeed key={scope} scope={scope} />}
     </Screen>
   );
 }
