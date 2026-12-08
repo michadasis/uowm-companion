@@ -49,6 +49,8 @@ export interface TimetableViewProps {
    * calendar — a holiday, the exams — or null when they are held.
    */
   dayOff?: (date: Date) => string | null;
+  /** Opens a class's course, with all its hours; the cards are plain without it. */
+  onOpenClass?: (session: ClassSession) => void;
 }
 
 type Status = 'now' | 'next' | undefined;
@@ -65,7 +67,15 @@ function StatusBadge({ status }: { status: Exclude<Status, undefined> }) {
   );
 }
 
-function ClassCard({ session, status }: { session: ClassSession; status: Status }) {
+function ClassCard({
+  session,
+  status,
+  onOpen,
+}: {
+  session: ClassSession;
+  status: Status;
+  onOpen?: () => void;
+}) {
   const { t } = useTranslation();
   const styles = useStyles();
   const time = formatClassTime(session);
@@ -75,7 +85,11 @@ function ClassCard({ session, status }: { session: ClassSession; status: Status 
       : null;
 
   return (
-    <Card style={[styles.card, status === 'now' ? styles.cardNow : null]}>
+    <Card
+      onPress={onOpen}
+      accessibilityLabel={onOpen ? [time, session.course].filter(Boolean).join(' ') : undefined}
+      style={[styles.card, status === 'now' ? styles.cardNow : null]}
+    >
       <View style={styles.cardTop}>
         {time ? (
           <Text variant="label" color="primary">
@@ -138,6 +152,7 @@ export function TimetableView({
   refreshControl,
   now = new Date(),
   dayOff,
+  onOpenClass,
 }: TimetableViewProps) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
@@ -268,6 +283,7 @@ export function TimetableView({
               key={`${session.course}:${session.startTime ?? index}`}
               session={session}
               status={statusAt(index)}
+              onOpen={onOpenClass ? () => onOpenClass(session) : undefined}
             />
           ))
         ) : (

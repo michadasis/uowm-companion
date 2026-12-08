@@ -44,6 +44,16 @@ describe('TimetableView', () => {
     expect(screen.queryByText('Μεταγλωττιστές')).not.toBeOnTheScreen();
   });
 
+  it('opens a class’s course when it is tapped', async () => {
+    const user = userEvent.setup();
+    const onOpenClass = jest.fn();
+    await render(<TimetableView classes={classes} now={monday} onOpenClass={onOpenClass} />);
+
+    await user.press(await screen.findByRole('button', { name: '11:00 - 12:00 Φυσική' }));
+
+    expect(onOpenClass).toHaveBeenCalledWith(expect.objectContaining({ course: 'Φυσική' }));
+  });
+
   it('shows another day when its chip is tapped', async () => {
     const user = userEvent.setup();
     await render(<TimetableView classes={classes} now={monday} />);

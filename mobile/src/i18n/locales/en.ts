@@ -124,6 +124,13 @@ export const en: Messages = {
     webmail: { name: 'Webmail', hint: 'Your university email' },
     eudoxus: { name: 'Eudoxus', hint: 'The semester’s textbooks' },
   },
+  course: {
+    week: 'Every week',
+    exam: 'Exam',
+    noClasses: 'No hours of it were found in the timetable.',
+    noExam: 'The exam date is not out yet.',
+    open: 'All the course’s hours',
+  },
   academicCalendar: {
     title: 'Academic calendar',
     today: 'Today',
@@ -219,6 +226,10 @@ export const en: Messages = {
         message: 'Your department does not publish a timetable we can show.',
       },
     },
+    examPeriod: {
+      coming: 'The academic calendar has “{{name}}” starting on {{date}}, {{when}}.',
+      ongoing: '“{{name}}” is under way, until {{date}}.',
+    },
     notYet: {
       exams: {
         title: 'No exam schedule yet',
@@ -226,10 +237,6 @@ export const en: Messages = {
           "The last exam period is over and your department hasn't posted the next one yet. It will show here as soon as it does.",
       },
       timetable: {
-    examPeriod: {
-      coming: 'The academic calendar has “{{name}}” starting on {{date}}, {{when}}.',
-      ongoing: '“{{name}}” is under way, until {{date}}.',
-    },
         title: 'No timetable yet',
         message:
           "Your department hasn't posted this term's timetable yet. It will show here as soon as it does.",

@@ -90,6 +90,7 @@ export default function RootLayout() {
                 <Stack.Screen name="settings/department" />
                 <Stack.Screen name="grades" />
                 <Stack.Screen name="calendar" />
+                <Stack.Screen name="course" />
                 <Stack.Screen name="design-system" />
               </Stack.Protected>
               {/* Open to both: a first launch signs in to find the department. */}
