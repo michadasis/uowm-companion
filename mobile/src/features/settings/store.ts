@@ -22,6 +22,8 @@ interface Settings {
   notifyClasses: boolean;
   /** A notification for each new announcement of the department. */
   notifyAnnouncements: boolean;
+  /** A reminder before each eClass deadline, once eClass is connected. */
+  notifyDeadlines: boolean;
 }
 
 interface SettingsActions {
@@ -32,6 +34,7 @@ interface SettingsActions {
   setTheme: (theme: ThemePreference) => void;
   setNotifyClasses: (on: boolean) => void;
   setNotifyAnnouncements: (on: boolean) => void;
+  setNotifyDeadlines: (on: boolean) => void;
 }
 
 export const defaultSettings: Settings = {
@@ -42,6 +45,7 @@ export const defaultSettings: Settings = {
   theme: 'system',
   notifyClasses: false,
   notifyAnnouncements: false,
+  notifyDeadlines: false,
 };
 
 /**
@@ -66,6 +70,7 @@ export const useSettings = create<Settings & SettingsActions>()(
       setTheme: (theme) => set({ theme }),
       setNotifyClasses: (notifyClasses) => set({ notifyClasses }),
       setNotifyAnnouncements: (notifyAnnouncements) => set({ notifyAnnouncements }),
+      setNotifyDeadlines: (notifyDeadlines) => set({ notifyDeadlines }),
     }),
     {
       name: 'settings',
@@ -79,6 +84,7 @@ export const useSettings = create<Settings & SettingsActions>()(
         theme,
         notifyClasses,
         notifyAnnouncements,
+        notifyDeadlines,
       }): Settings => ({
         departmentId,
         semester,
@@ -87,6 +93,7 @@ export const useSettings = create<Settings & SettingsActions>()(
         theme,
         notifyClasses,
         notifyAnnouncements,
+        notifyDeadlines,
       }),
       // Applied before hydration is reported as finished, so the first frame
       // is already in the saved language.

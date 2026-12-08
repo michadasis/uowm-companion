@@ -40,6 +40,7 @@ describe('settings', () => {
         theme: 'dark',
         notifyClasses: true,
         notifyAnnouncements: false,
+        notifyDeadlines: false,
       },
       version: 1,
     });

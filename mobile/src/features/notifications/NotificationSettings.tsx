@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Switch } from 'react-native';
 
 import { Card, createStyles, ListRow, SectionHeader, Text, useTheme } from '@/design';
+import { useEclassLink } from '@/features/eclass/link';
 import { useSettings } from '@/features/settings/store';
 import { haptics } from '@/lib/haptics';
 
@@ -17,6 +18,9 @@ export function NotificationSettings() {
   const notifyAnnouncements = useSettings((s) => s.notifyAnnouncements);
   const setNotifyClasses = useSettings((s) => s.setNotifyClasses);
   const setNotifyAnnouncements = useSettings((s) => s.setNotifyAnnouncements);
+  const notifyDeadlines = useSettings((s) => s.notifyDeadlines);
+  const setNotifyDeadlines = useSettings((s) => s.setNotifyDeadlines);
+  const eclassLinked = useEclassLink((s) => s.link !== null);
   const [denied, setDenied] = useState(false);
 
   const toggle = async (on: boolean, set: (on: boolean) => void) => {
@@ -29,9 +33,13 @@ export function NotificationSettings() {
     set(on);
   };
 
-  const row = (key: 'classes' | 'announcements', value: boolean, set: (on: boolean) => void) => (
+  const row = (
+    key: 'classes' | 'announcements' | 'deadlines',
+    value: boolean,
+    set: (on: boolean) => void,
+  ) => (
     <ListRow
-      icon={key === 'classes' ? 'time' : 'announcements'}
+      icon={key === 'classes' ? 'time' : key === 'deadlines' ? 'eclass' : 'announcements'}
       title={t(`notifications.${key}`)}
       subtitle={t(`notifications.${key}Hint`)}
       accessibilityRole="switch"
@@ -56,6 +64,7 @@ export function NotificationSettings() {
       <Card padded={false} style={styles.card}>
         {row('classes', notifyClasses, setNotifyClasses)}
         {row('announcements', notifyAnnouncements, setNotifyAnnouncements)}
+        {eclassLinked ? row('deadlines', notifyDeadlines, setNotifyDeadlines) : null}
       </Card>
       {denied || !notificationsSupported ? (
         <Text variant="caption" color="textSubtle" style={styles.note}>

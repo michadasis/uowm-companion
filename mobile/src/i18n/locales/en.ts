@@ -170,16 +170,21 @@ export const en: Messages = {
     classes: 'Before each class',
     classesHint: '15 minutes before, with the room. Not on holidays or breaks.',
     announcements: 'New announcements',
-    announcementsHint: 'Your department’s, shortly after they are posted',
+    announcementsHint: 'Your department’s and, with eClass, your courses’',
     denied:
       'Notifications for the app are turned off in your phone’s settings. Turn them on there to get them.',
     unsupported: 'Notifications are only in the phone app.',
     classBody: 'At {{time}}',
     classBodyRoom: 'At {{time}}, {{room}}',
     announcementTitle: 'New department announcement',
+    deadlines: 'eClass deadlines',
+    deadlinesHint: 'A day before each of your courses’ deadlines',
+    deadlineTomorrow: 'Tomorrow at {{time}} · {{course}}',
+    deadlineSoon: 'Today at {{time}} · {{course}}',
     channels: {
       classes: 'Class reminders',
-      announcements: 'Department announcements',
+      announcements: 'Announcements',
+      deadlines: 'eClass deadlines',
     },
   },
   course: {

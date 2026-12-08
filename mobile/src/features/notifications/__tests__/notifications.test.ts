@@ -3,6 +3,7 @@ import * as Notifications from 'expo-notifications';
 
 import '@/i18n';
 import * as api from '@/lib/api';
+import { useEclassLink } from '@/features/eclass/link';
 import { defaultSettings, useSettings } from '@/features/settings/store';
 
 import { syncNotifications } from '../notifications';
@@ -76,4 +77,57 @@ it('notifies an announcement only once it is new since the last check', async ()
 
   await syncNotifications(monday);
   expect(schedule).toHaveBeenCalledTimes(1);
+});
+
+describe('with eClass connected', () => {
+  const token = 'b'.repeat(40);
+  let rssItems = '';
+  beforeEach(() => {
+    useEclassLink.setState({
+      hydrated: true,
+      link: {
+        uid: '77',
+        calendarToken: token,
+        courses: [{ code: 'CS201', title: 'Φυσική', feedToken: token }],
+        linkedAt: 1,
+      },
+    });
+    rssItems =
+      '<item><title>Παλιά</title><link>https://eclass.uowm.gr/x?an_id=1</link><pubDate>Mon, 30 Nov 2026 10:00:00 +0200</pubDate></item>';
+    jest.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = String(input);
+      const body = url.includes('icalendar.php')
+        ? 'BEGIN:VEVENT\r\nDTSTART:20261210T235900\r\nSUMMARY:[DEADLINE] Φυσική: Εργασία 2\r\nEND:VEVENT'
+        : `<rss><channel>${rssItems}</channel></rss>`;
+      return Promise.resolve(new Response(body, { status: 200 }));
+    });
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+    useEclassLink.setState({ link: null, hydrated: false });
+  });
+
+  it('reminds of a deadline the day before, & notifies a new course announcement once', async () => {
+    useSettings.setState({ notifyDeadlines: true, notifyAnnouncements: true });
+    await syncNotifications(monday);
+    const deadline = schedule.mock.calls.find(([r]) => r.content.data.kind === 'deadline');
+    expect(deadline![0]).toMatchObject({
+      content: { title: 'Εργασία 2', body: 'Αύριο στις 23:59 · Φυσική' },
+      trigger: { date: new Date(2026, 11, 9, 23, 59), channelId: 'deadlines' },
+    });
+    expect(schedule.mock.calls.some(([r]) => r.content.data.kind === 'eclass-announcement')).toBe(
+      false,
+    );
+
+    schedule.mockClear();
+    rssItems =
+      '<item><title>Αλλαγή αίθουσας</title><link>https://eclass.uowm.gr/x?an_id=2</link></item>' +
+      rssItems;
+    await syncNotifications(monday);
+    const course = schedule.mock.calls.filter(
+      ([r]) => r.content.data.kind === 'eclass-announcement',
+    );
+    expect(course).toHaveLength(1);
+    expect(course[0]![0].content).toMatchObject({ title: 'Φυσική', body: 'Αλλαγή αίθουσας' });
+  });
 });

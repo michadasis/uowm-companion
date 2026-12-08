@@ -169,16 +169,21 @@ export const el = {
     classes: 'Πριν από κάθε μάθημα',
     classesHint: '15 λεπτά πριν, με την αίθουσα. Όχι στις αργίες και τις διακοπές.',
     announcements: 'Νέες ανακοινώσεις',
-    announcementsHint: 'Του τμήματός σου, λίγο αφού αναρτηθούν',
+    announcementsHint: 'Του τμήματός σου και, με το eClass, των μαθημάτων σου',
     denied:
       'Οι ειδοποιήσεις της εφαρμογής είναι κλειστές στις ρυθμίσεις του κινητού σου. Άνοιξέ τες εκεί για να τις λαμβάνεις.',
     unsupported: 'Οι ειδοποιήσεις υπάρχουν μόνο στην εφαρμογή για κινητό.',
     classBody: 'Στις {{time}}',
     classBodyRoom: 'Στις {{time}}, {{room}}',
     announcementTitle: 'Νέα ανακοίνωση του τμήματος',
+    deadlines: 'Προθεσμίες eClass',
+    deadlinesHint: 'Μία μέρα πριν από κάθε προθεσμία των μαθημάτων σου',
+    deadlineTomorrow: 'Αύριο στις {{time}} · {{course}}',
+    deadlineSoon: 'Σήμερα στις {{time}} · {{course}}',
     channels: {
       classes: 'Υπενθυμίσεις μαθημάτων',
-      announcements: 'Ανακοινώσεις τμήματος',
+      announcements: 'Ανακοινώσεις',
+      deadlines: 'Προθεσμίες eClass',
     },
   },
   course: {

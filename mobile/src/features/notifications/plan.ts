@@ -1,4 +1,4 @@
-import type { Announcement } from '@/features/announcements/schema';
+import type { EclassEvent } from '@/features/eclass/feeds';
 import type { ClassSession } from '@/features/schedules/schema';
 import { minutesOf, todayWeekday } from '@/features/schedules/timetable';
 
@@ -56,11 +56,49 @@ export function classReminders(
  * The first check only notes what is there: a student turning notifications
  * on shouldn't get the whole feed at once.
  */
-export function newAnnouncements(
-  announcements: Announcement[],
+export function newAnnouncements<T extends { id: string }>(
+  announcements: T[],
   seen: readonly string[] | null,
-): Announcement[] {
+): T[] {
   if (seen === null) return [];
   const known = new Set(seen);
   return announcements.filter((announcement) => !known.has(announcement.id));
+}
+
+export interface DeadlineReminder {
+  id: string;
+  at: Date;
+  course: string | null;
+  title: string;
+  due: Date;
+}
+
+/**
+ * A reminder for each eClass deadline of the next `days`: the day before, or two
+ * hours before one that is already less than a day away.
+ */
+export function deadlineReminders(
+  events: EclassEvent[],
+  now: Date,
+  days = reminderDays,
+): DeadlineReminder[] {
+  const until = now.getTime() + days * 24 * 60 * 60 * 1000;
+  return events.flatMap((event): DeadlineReminder[] => {
+    if (event.kind !== 'deadline' || !event.at) return [];
+    const due = event.at.getTime();
+    if (due <= now.getTime() || due > until) return [];
+    const dayBefore = due - 24 * 60 * 60 * 1000;
+    const shortly = due - 2 * 60 * 60 * 1000;
+    const at = dayBefore > now.getTime() ? dayBefore : shortly > now.getTime() ? shortly : null;
+    if (at === null) return [];
+    return [
+      {
+        id: `deadline:${due}:${event.course ?? ''}:${event.title}`,
+        at: new Date(at),
+        course: event.course,
+        title: event.title,
+        due: event.at,
+      },
+    ];
+  });
 }

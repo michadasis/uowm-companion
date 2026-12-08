@@ -4,6 +4,7 @@ import type { Href } from 'expo-router';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
+import { useEclassLink } from '@/features/eclass/link';
 import { useSettings } from '@/features/settings/store';
 import { useSavedCourses } from '@/features/universis/saved';
 
@@ -27,6 +28,8 @@ export function NotificationsBridge() {
   const departmentId = useSettings((s) => s.departmentId);
   const semester = useSettings((s) => s.semester);
   const coursesUpdatedAt = useSavedCourses((s) => s.updatedAt);
+  const notifyDeadlines = useSettings((s) => s.notifyDeadlines);
+  const eclassLinkedAt = useEclassLink((s) => s.link?.linkedAt ?? null);
 
   useEffect(() => {
     if (!notificationsSupported) return;
@@ -45,13 +48,21 @@ export function NotificationsBridge() {
   // Set again whenever what they depend on changes, & each time the app opens.
   useEffect(() => {
     if (!notificationsSupported) return;
-    void setBackgroundCheck(notifyClasses || notifyAnnouncements);
+    void setBackgroundCheck(notifyClasses || notifyAnnouncements || notifyDeadlines);
     void syncNotifications();
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') void syncNotifications();
     });
     return () => subscription.remove();
-  }, [notifyClasses, notifyAnnouncements, departmentId, semester, coursesUpdatedAt]);
+  }, [
+    notifyClasses,
+    notifyAnnouncements,
+    notifyDeadlines,
+    departmentId,
+    semester,
+    coursesUpdatedAt,
+    eclassLinkedAt,
+  ]);
 
   useEffect(() => {
     if (!notificationsSupported) return;
@@ -59,6 +70,13 @@ export function NotificationsBridge() {
       const data = response?.notification.request.content.data as NotificationData | undefined;
       if (data?.kind === 'announcement') {
         router.push({ pathname: '/announcement/[id]', params: { id: data.id } });
+      } else if (data?.kind === 'eclass-announcement') {
+        router.push({
+          pathname: '/eclass-announcement',
+          params: { id: data.id },
+        } as unknown as Href);
+      } else if (data?.kind === 'deadline') {
+        router.push('/');
       } else if (data?.kind === 'class') {
         router.push({ pathname: '/course', params: { name: data.course } } as unknown as Href);
       }
