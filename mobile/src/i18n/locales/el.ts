@@ -378,7 +378,7 @@ export const el = {
     courses: {
       first: 'Πρώτο πιάτο',
       main: 'Κυρίως πιάτο',
-      extra: 'Γλυκό / Φρούτο',
+      extra: 'Επιπλέον',
     },
     breakfastCategories: {
       drinks: 'Ροφήματα',

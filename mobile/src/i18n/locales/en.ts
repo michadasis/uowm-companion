@@ -379,7 +379,7 @@ export const en: Messages = {
     courses: {
       first: 'Starter',
       main: 'Main',
-      extra: 'Sweet / Fruit',
+      extra: 'Extras',
     },
     breakfastCategories: {
       drinks: 'Drinks',

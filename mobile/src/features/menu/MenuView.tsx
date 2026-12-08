@@ -16,7 +16,6 @@ import {
   Text,
   useTheme,
 } from '@/design';
-import type { IconName } from '@/design';
 import { daysBetween } from '@/features/calendar/entries';
 import { addDays, isoDay, weekDates } from '@/features/calendar/status';
 import { useCalendar } from '@/features/calendar/useCalendar';
@@ -27,7 +26,7 @@ import { closureMessage, closureOn } from './closure';
 import { daysForDate } from './cycle';
 import { dayLabel } from './format';
 import { mealFor } from './hours';
-import type { BreakfastGroup, Course, Meal, MenuItem, MenuResponse } from './schema';
+import type { BreakfastGroup, Meal, MenuItem, MenuResponse } from './schema';
 import { courses } from './schema';
 import { todayName, useMenu } from './useMenu';
 
@@ -45,20 +44,7 @@ function itemText(item: MenuItem, language: Language): string {
   return language === 'en' ? item.en || item.el : item.el;
 }
 
-const courseIcons: Record<Course, IconName> = {
-  first: 'soup',
-  main: 'mainDish',
-  extra: 'dessert',
-};
-
-const breakfastIcons: Record<string, IconName> = {
-  drinks: 'breakfast',
-  spreads: 'spread',
-  breads: 'bread',
-  staples: 'egg',
-};
-
-/** A meal's courses, a line per course with its small picture. */
+/** A meal's courses, each its name over its dishes, under the meal's title. */
 function MealBlock({
   kind,
   meal,
@@ -96,19 +82,14 @@ function MealBlock({
       ) : (
         filled.map((course) => (
           <View key={course} style={styles.course}>
-            <View style={styles.courseIcon}>
-              <Icon name={courseIcons[course]} size={16} color="onPrimaryMuted" />
-            </View>
-            <View style={styles.grow}>
-              <Text variant="caption" color="primary">
-                {t(`menu.courses.${course}`)}
+            <Text variant="caption" color="primary">
+              {t(`menu.courses.${course}`)}
+            </Text>
+            {meal[course].map((item, index) => (
+              <Text key={index} variant={course === 'main' ? 'heading' : 'body'}>
+                {itemText(item, language)}
               </Text>
-              {meal[course].map((item, index) => (
-                <Text key={index} variant={course === 'main' ? 'heading' : 'body'}>
-                  {itemText(item, language)}
-                </Text>
-              ))}
-            </View>
+            ))}
           </View>
         ))
       )}
@@ -153,23 +134,14 @@ function BreakfastBlock({
       {open
         ? groups.map((group) => (
             <View key={group.category} style={styles.course}>
-              <View style={styles.courseIcon}>
-                <Icon
-                  name={breakfastIcons[group.category] ?? 'breakfast'}
-                  size={16}
-                  color="onPrimaryMuted"
-                />
-              </View>
-              <View style={styles.grow}>
-                <Text variant="caption" color="primary">
-                  {t(`menu.breakfastCategories.${group.category}`, {
-                    defaultValue: group.category,
-                  })}
-                </Text>
-                <Text variant="body">
-                  {group.items.map((item) => itemText(item, language)).join(', ')}
-                </Text>
-              </View>
+              <Text variant="caption" color="primary">
+                {t(`menu.breakfastCategories.${group.category}`, {
+                  defaultValue: group.category,
+                })}
+              </Text>
+              <Text variant="body">
+                {group.items.map((item) => itemText(item, language)).join(', ')}
+              </Text>
             </View>
           ))
         : null}
@@ -523,17 +495,10 @@ const useStyles = createStyles((theme) => ({
     borderRadius: theme.radius.full,
     backgroundColor: theme.colors.primary,
   },
+  // In line with the meal's name, past its small picture.
   course: {
-    flexDirection: 'row',
-    gap: theme.spacing[3],
-  },
-  courseIcon: {
-    width: 30,
-    height: 30,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.primaryMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
+    gap: 2,
+    paddingLeft: 18 + theme.spacing[2],
   },
   grow: {
     flex: 1,
