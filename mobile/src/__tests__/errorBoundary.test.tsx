@@ -49,6 +49,10 @@ afterEach(async () => {
   useSavedCourses.getState().clear();
 });
 
+// Each test boots the whole app, as the journeys do, which takes longer than
+// Jest's five seconds while the rest of the suite runs alongside.
+jest.setTimeout(30_000);
+
 it('shows the error in place of the app, & signing out of Universis gets back in', async () => {
   await useUniversisAuth.getState().signIn(jwt(Math.floor(Date.now() / 1000) + 3600));
   useSavedCourses.getState().save([{ name: 'Φυσική', passed: true, grade: 7 }]);
