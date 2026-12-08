@@ -62,6 +62,47 @@ function minutesUntilExam(exam: Exam, now: Date): number | null {
 }
 
 /**
+ * The student's own classes & exams: narrowed by their Universis courses, or
+ * failing that by the semester they picked, or its pair in this half of the
+ * year ("Α΄" saved in the winter is "Β΄" in the spring). Null when the app
+ * can't tell whose schedule it is.
+ */
+export function mySchedule({
+  classes,
+  exams,
+  courses,
+  semester: saved,
+}: Pick<NextUpInput, 'classes' | 'exams' | 'courses' | 'semester'>): {
+  classes: ClassSession[];
+  exams: Exam[];
+} | null {
+  const keys = courses ? personalKeys(courses) : null;
+  const offered = [
+    ...semestersOf(classes),
+    ...exams.flatMap((exam) => (exam.semester ? semesterLetters(exam.semester) : [])),
+  ];
+  const semester = currentSemester(saved, offered) ?? saved;
+  if (!keys && !semester) return null;
+
+  const pde = semester === PDE_GROUP;
+  const wanted = semester && !pde ? semesterLetters(semester)[0] : undefined;
+  return {
+    classes: keys
+      ? filterByCourses(classes, keys)
+      : classes.filter((session) => groupOf(session) === semester),
+    exams: keys
+      ? filterByCourses(exams, keys)
+      : exams.filter((exam) =>
+          pde
+            ? exam.track === 'pde'
+            : wanted !== undefined &&
+              exam.semester !== undefined &&
+              semesterLetters(exam.semester).includes(wanted),
+        ),
+  };
+}
+
+/**
  * What the Home screen's "next up" card should show: the student's next class
  * or exam, whichever comes first. It only answers for a schedule it can call
  * the student's own — narrowed by their Universis courses, or failing that by
@@ -72,34 +113,13 @@ export function pickNextUp({
   classes,
   exams,
   courses,
-  semester: saved,
+  semester,
   now = new Date(),
   isTeachingDay,
 }: NextUpInput): NextUp {
-  const keys = courses ? personalKeys(courses) : null;
-  // The saved semester, or its pair in this half of the year ("Α΄" saved in
-  // the winter is "Β΄" in the spring), among those the schedules offer.
-  const offered = [
-    ...semestersOf(classes),
-    ...exams.flatMap((exam) => (exam.semester ? semesterLetters(exam.semester) : [])),
-  ];
-  const semester = currentSemester(saved, offered) ?? saved;
-  if (!keys && !semester) return { kind: 'none', personalised: false };
-
-  const pde = semester === PDE_GROUP;
-  const wanted = semester && !pde ? semesterLetters(semester)[0] : undefined;
-  const myClasses = keys
-    ? filterByCourses(classes, keys)
-    : classes.filter((session) => groupOf(session) === semester);
-  const myExams = keys
-    ? filterByCourses(exams, keys)
-    : exams.filter((exam) =>
-        pde
-          ? exam.track === 'pde'
-          : wanted !== undefined &&
-            exam.semester !== undefined &&
-            semesterLetters(exam.semester).includes(wanted),
-      );
+  const mine = mySchedule({ classes, exams, courses, semester });
+  if (!mine) return { kind: 'none', personalised: false };
+  const { classes: myClasses, exams: myExams } = mine;
 
   const upcoming = nextClass(myClasses, now, isTeachingDay);
   const exam = nextExam(myExams, now);
