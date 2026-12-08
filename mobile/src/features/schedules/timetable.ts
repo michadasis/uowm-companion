@@ -68,6 +68,18 @@ export function currentSemester(saved: string | null, offered: string[]): string
   return offered.find((label) => semesterNumber(label) === pair) ?? null;
 }
 
+/** The semesters to show for those saved, each as `currentSemester` finds it, once each. */
+export function currentSemesters(saved: readonly string[], offered: string[]): string[] {
+  return [
+    ...new Set(
+      saved.flatMap((one) => {
+        const found = currentSemester(one, offered);
+        return found ? [found] : [];
+      }),
+    ),
+  ];
+}
+
 /** Minutes since midnight for an "HH:MM" time, or null when it is missing. */
 export function minutesOf(time?: string): number | null {
   if (!time) return null;

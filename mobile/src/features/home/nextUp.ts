@@ -24,8 +24,8 @@ export interface NextUpInput {
   exams: Exam[];
   /** The student's Universis courses, when linked. */
   courses?: StudentCourse[];
-  /** The semester picked in the timetable, when one is. */
-  semester: string | null;
+  /** The semesters the student follows; empty when none is picked. */
+  semesters: readonly string[];
   now?: Date;
   /** Whether classes are held on a day, from the academic calendar, when it is known. */
   isTeachingDay?: (date: Date) => boolean;
@@ -63,16 +63,16 @@ function minutesUntilExam(exam: Exam, now: Date): number | null {
 
 /**
  * The student's own classes & exams: narrowed by their Universis courses, or
- * failing that by the semester they picked, or its pair in this half of the
- * year ("Α΄" saved in the winter is "Β΄" in the spring). Null when the app
- * can't tell whose schedule it is.
+ * failing that by the semesters they picked, each or its pair in this half
+ * of the year ("Α΄" saved in the winter is "Β΄" in the spring). Null when the
+ * app can't tell whose schedule it is.
  */
 export function mySchedule({
   classes,
   exams,
   courses,
-  semester: saved,
-}: Pick<NextUpInput, 'classes' | 'exams' | 'courses' | 'semester'>): {
+  semesters: saved,
+}: Pick<NextUpInput, 'classes' | 'exams' | 'courses' | 'semesters'>): {
   classes: ClassSession[];
   exams: Exam[];
 } | null {
@@ -81,23 +81,22 @@ export function mySchedule({
     ...semestersOf(classes),
     ...exams.flatMap((exam) => (exam.semester ? semesterLetters(exam.semester) : [])),
   ];
-  const semester = currentSemester(saved, offered) ?? saved;
-  if (!keys && !semester) return null;
+  const mine = [...new Set(saved.map((one) => currentSemester(one, offered) ?? one))];
+  if (!keys && mine.length === 0) return null;
 
-  const pde = semester === PDE_GROUP;
-  const wanted = semester && !pde ? semesterLetters(semester)[0] : undefined;
+  const pde = mine.includes(PDE_GROUP);
+  const wanted = mine.flatMap((one) => (one === PDE_GROUP ? [] : semesterLetters(one).slice(0, 1)));
   return {
     classes: keys
       ? filterByCourses(classes, keys)
-      : classes.filter((session) => groupOf(session) === semester),
+      : classes.filter((session) => mine.includes(groupOf(session) ?? '')),
     exams: keys
       ? filterByCourses(exams, keys)
       : exams.filter((exam) =>
-          pde
-            ? exam.track === 'pde'
-            : wanted !== undefined &&
-              exam.semester !== undefined &&
-              semesterLetters(exam.semester).includes(wanted),
+          exam.track === 'pde'
+            ? pde
+            : exam.semester !== undefined &&
+              semesterLetters(exam.semester).some((letter) => wanted.includes(letter)),
         ),
   };
 }
@@ -106,18 +105,18 @@ export function mySchedule({
  * What the Home screen's "next up" card should show: the student's next class
  * or exam, whichever comes first. It only answers for a schedule it can call
  * the student's own — narrowed by their Universis courses, or failing that by
- * the semester they picked. Without either, the next class in a whole
+ * the semesters they picked. Without either, the next class in a whole
  * department's timetable would be somebody else's, so it shows none.
  */
 export function pickNextUp({
   classes,
   exams,
   courses,
-  semester,
+  semesters,
   now = new Date(),
   isTeachingDay,
 }: NextUpInput): NextUp {
-  const mine = mySchedule({ classes, exams, courses, semester });
+  const mine = mySchedule({ classes, exams, courses, semesters });
   if (!mine) return { kind: 'none', personalised: false };
   const { classes: myClasses, exams: myExams } = mine;
 

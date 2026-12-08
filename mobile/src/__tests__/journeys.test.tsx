@@ -81,7 +81,7 @@ describe('first launch', () => {
     expect(await screen.findByTestId('home-screen')).toBeOnTheScreen();
     expect(router.getPathname()).toBe('/');
     expect(useSettings.getState().departmentId).toBe('cs');
-    expect(useSettings.getState().semester).toBeNull();
+    expect(useSettings.getState().semesters).toEqual([]);
     expect(screen.getByTestId('home-today')).toHaveTextContent(/Πληροφορικής/);
   });
 

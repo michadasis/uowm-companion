@@ -26,7 +26,7 @@ export function NotificationsBridge() {
   const notifyClasses = useSettings((s) => s.notifyClasses);
   const notifyAnnouncements = useSettings((s) => s.notifyAnnouncements);
   const departmentId = useSettings((s) => s.departmentId);
-  const semester = useSettings((s) => s.semester);
+  const semesters = useSettings((s) => s.semesters);
   const coursesUpdatedAt = useSavedCourses((s) => s.updatedAt);
   const notifyDeadlines = useSettings((s) => s.notifyDeadlines);
   const eclassLinkedAt = useEclassLink((s) => s.link?.linkedAt ?? null);
@@ -59,7 +59,7 @@ export function NotificationsBridge() {
     notifyAnnouncements,
     notifyDeadlines,
     departmentId,
-    semester,
+    semesters,
     coursesUpdatedAt,
     eclassLinkedAt,
   ]);

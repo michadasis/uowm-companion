@@ -31,7 +31,7 @@ const classes: ClassSession[] = [
 const monday = new Date('2026-01-19T11:30:00');
 
 beforeEach(() => {
-  useSettings.setState({ semester: null });
+  useSettings.setState({ semesters: [] });
 });
 
 describe('TimetableView', () => {
@@ -64,7 +64,7 @@ describe('TimetableView', () => {
     expect(screen.queryByText('Φυσική')).not.toBeOnTheScreen();
   });
 
-  it('filters to one semester & remembers the choice', async () => {
+  it('filters to a semester & remembers the choice', async () => {
     const user = userEvent.setup();
     await render(<TimetableView classes={classes} now={monday} />);
 
@@ -76,6 +76,31 @@ describe('TimetableView', () => {
 
     expect(await screen.findByText('Ασφάλεια Δικτύων')).toBeOnTheScreen();
     expect(screen.queryByText('Φυσική')).not.toBeOnTheScreen();
-    expect(useSettings.getState().semester).toBe('Γ΄');
+    expect(useSettings.getState().semesters).toEqual(['Γ΄']);
+  });
+
+  it('follows several semesters at once, & lets one go again', async () => {
+    const user = userEvent.setup();
+    await render(<TimetableView classes={classes} now={monday} />);
+
+    await user.press(await screen.findByTestId('timetable-semester-Γ΄'));
+    await user.press(screen.getByTestId('timetable-semester-Α΄'));
+    expect(await screen.findByText('Φυσική')).toBeOnTheScreen();
+    expect(screen.getByText('Ασφάλεια Δικτύων')).toBeOnTheScreen();
+    expect(useSettings.getState().semesters).toEqual(['Γ΄', 'Α΄']);
+
+    await user.press(screen.getByTestId('timetable-semester-Γ΄'));
+    expect(screen.queryByText('Ασφάλεια Δικτύων')).not.toBeOnTheScreen();
+    expect(useSettings.getState().semesters).toEqual(['Α΄']);
+  });
+
+  it('lets a semester saved in the other term go by its pair', async () => {
+    const user = userEvent.setup();
+    useSettings.setState({ semesters: ['Β΄'] });
+    await render(<TimetableView classes={classes} now={monday} />);
+
+    expect(await screen.findByText('Φυσική')).toBeOnTheScreen();
+    await user.press(screen.getByTestId('timetable-semester-Α΄'));
+    expect(useSettings.getState().semesters).toEqual([]);
   });
 });

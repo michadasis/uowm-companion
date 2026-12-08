@@ -13,6 +13,7 @@ import type { ClassSession } from './schema';
 import {
   byWeekday,
   currentSemester,
+  currentSemesters,
   formatClassTime,
   groupOf,
   nowAndNext,
@@ -159,17 +160,20 @@ export function TimetableView({
   const styles = useStyles();
   const language = i18n.language as Language;
 
-  const savedSemester = useSettings((s) => s.semester);
-  const setSemester = useSettings((s) => s.setSemester);
+  const savedSemesters = useSettings((s) => s.semesters);
+  const setSemesters = useSettings((s) => s.setSemesters);
 
   const semesters = useMemo(() => semestersOf(classes), [classes]);
-  // Keep to the saved semester, or its pair in the other half of the year,
-  // only while these classes offer it, so a stale pick from another
+  // Keep to the saved semesters, or their pairs in the other half of the
+  // year, only while these classes offer them, so a stale pick from another
   // department does not empty the screen.
-  const activeSemester = personalised ? null : currentSemester(savedSemester, semesters);
+  const active = useMemo(
+    () => (personalised ? [] : currentSemesters(savedSemesters, semesters)),
+    [personalised, savedSemesters, semesters],
+  );
   const shown = useMemo(
-    () => (activeSemester ? classes.filter((c) => groupOf(c) === activeSemester) : classes),
-    [classes, activeSemester],
+    () => (active.length > 0 ? classes.filter((c) => active.includes(groupOf(c) ?? '')) : classes),
+    [classes, active],
   );
 
   const week = useMemo(() => byWeekday(shown), [shown]);
@@ -225,9 +229,9 @@ export function TimetableView({
           {filterChips}
           <Chip
             label={t('schedule.timetableView.allSemesters')}
-            selected={!personalised && activeSemester === null}
+            selected={!personalised && active.length === 0}
             onPress={() => {
-              setSemester(null);
+              setSemesters([]);
               onBrowseAll?.();
             }}
             testID="timetable-semester-all"
@@ -240,9 +244,15 @@ export function TimetableView({
                   ? t('schedule.timetableView.pde')
                   : displayNumeral(t('schedule.semester', { semester }))
               }
-              selected={!personalised && activeSemester === semester}
+              selected={!personalised && active.includes(semester)}
               onPress={() => {
-                setSemester(semester);
+                // Several can be followed at once: a tap adds one or takes it
+                // away, the one saved as its pair from the other term too.
+                setSemesters(
+                  active.includes(semester)
+                    ? savedSemesters.filter((one) => currentSemester(one, semesters) !== semester)
+                    : [...active, semester],
+                );
                 onBrowseAll?.();
               }}
               testID={`timetable-semester-${semester}`}

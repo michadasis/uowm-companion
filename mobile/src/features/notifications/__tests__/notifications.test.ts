@@ -21,7 +21,7 @@ let feed = [{ id: 'cs:1', title: 'Παλιά ανακοίνωση' }];
 beforeEach(async () => {
   jest.clearAllMocks();
   await AsyncStorage.clear();
-  useSettings.setState({ ...defaultSettings, departmentId: 'cs', semester: 'Α΄' });
+  useSettings.setState({ ...defaultSettings, departmentId: 'cs', semesters: ['Α΄'] });
   feed = [{ id: 'cs:1', title: 'Παλιά ανακοίνωση' }];
   getJson.mockImplementation((path: string) => {
     if (path.startsWith('/api/timetable'))

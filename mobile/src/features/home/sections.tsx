@@ -133,8 +133,8 @@ export function NextUpSection({
   const exams = useSchedule(scope, 'exams');
   const timetable = useSchedule(scope, 'timetable');
   const { data: calendar } = useCalendar();
-  const semester = useSettings((s) => s.semester);
-  const setSemester = useSettings((s) => s.setSemester);
+  const semesters = useSettings((s) => s.semesters);
+  const setSemesters = useSettings((s) => s.setSemesters);
   const { courses } = useStudentCourses();
   const styles = useStyles();
 
@@ -142,7 +142,7 @@ export function NextUpSection({
     classes: timetable.data?.classes ?? [],
     exams: exams.data?.exams ?? [],
     courses,
-    semester,
+    semesters,
     isTeachingDay: calendar ? (date) => isTeachingDay(calendar, date, city) : undefined,
     now,
   });
@@ -224,16 +224,16 @@ export function NextUpSection({
     body = <EmptyHint icon="schedule" text={t('home.nextUp.empty')} />;
   } else {
     // The semester is picked right here, from those the timetable offers.
-    const semesters = semestersOf(timetable.data?.classes ?? []);
+    const offered = semestersOf(timetable.data?.classes ?? []);
     body = (
       <EmptyHint icon="schedule" text={t('home.nextUp.personalise')}>
-        {semesters.length > 0 ? (
+        {offered.length > 0 ? (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.chips}
           >
-            {semesters.map((option) => (
+            {offered.map((option) => (
               <Chip
                 key={option}
                 label={
@@ -244,7 +244,7 @@ export function NextUpSection({
                 selected={false}
                 onPress={() => {
                   haptics.selection();
-                  setSemester(option);
+                  setSemesters([option]);
                 }}
                 testID={`home-semester-${option}`}
               />

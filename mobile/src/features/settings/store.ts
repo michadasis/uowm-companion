@@ -12,8 +12,11 @@ export type Language = 'el' | 'en';
 interface Settings {
   /** Null until the student has picked a department, which is onboarding. */
   departmentId: string | null;
-  /** The semester the student is in, e.g. "Α΄"; null means show every one. */
-  semester: string | null;
+  /**
+   * The semesters whose classes the student follows, e.g. ["Γ΄", "Α΄"] for one
+   * in the third who still owes the first's; empty shows every one.
+   */
+  semesters: string[];
   /** Which of the student's Universis courses the schedule narrows to. */
   courseFilter: CourseFilter;
   language: Language;
@@ -28,7 +31,7 @@ interface Settings {
 
 interface SettingsActions {
   setDepartment: (departmentId: string) => void;
-  setSemester: (semester: string | null) => void;
+  setSemesters: (semesters: string[]) => void;
   setCourseFilter: (courseFilter: CourseFilter) => void;
   setLanguage: (language: Language) => void;
   setTheme: (theme: ThemePreference) => void;
@@ -39,7 +42,7 @@ interface SettingsActions {
 
 export const defaultSettings: Settings = {
   departmentId: null,
-  semester: null,
+  semesters: [],
   courseFilter: 'all',
   language: 'el',
   theme: 'system',
@@ -58,8 +61,8 @@ export const useSettings = create<Settings & SettingsActions>()(
     (set) => ({
       ...defaultSettings,
       // A new department has its own semesters, so the old pick no longer fits.
-      setDepartment: (departmentId) => set({ departmentId, semester: null }),
-      setSemester: (semester) => set({ semester }),
+      setDepartment: (departmentId) => set({ departmentId, semesters: [] }),
+      setSemesters: (semesters) => set({ semesters }),
       setCourseFilter: (courseFilter) => set({ courseFilter }),
       setLanguage: (language) => {
         // The translations ship with the app, so this takes effect at once
@@ -74,11 +77,20 @@ export const useSettings = create<Settings & SettingsActions>()(
     }),
     {
       name: 'settings',
-      version: 1,
+      // 2: one semester became several.
+      version: 2,
+      migrate: (saved, version) => {
+        const state = (saved ?? {}) as Partial<Settings> & { semester?: string | null };
+        if (version < 2) {
+          const { semester, ...rest } = state;
+          return { ...rest, semesters: semester ? [semester] : [] } as Settings;
+        }
+        return state as Settings;
+      },
       storage: createJSONStorage(() => AsyncStorage),
       partialize: ({
         departmentId,
-        semester,
+        semesters,
         courseFilter,
         language,
         theme,
@@ -87,7 +99,7 @@ export const useSettings = create<Settings & SettingsActions>()(
         notifyDeadlines,
       }): Settings => ({
         departmentId,
-        semester,
+        semesters,
         courseFilter,
         language,
         theme,

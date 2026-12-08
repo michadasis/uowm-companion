@@ -32,18 +32,19 @@ export default function OnboardingSemesterScreen() {
   const styles = useStyles();
   const { dept } = useLocalSearchParams<{ dept: string }>();
   const setDepartment = useSettings((settings) => settings.setDepartment);
-  const setSemester = useSettings((settings) => settings.setSemester);
+  const setSemesters = useSettings((settings) => settings.setSemesters);
   const timetable = useSchedule(dept ?? null, 'timetable');
   const semesters = semestersOf(timetable.data?.classes ?? []);
-  const [selected, setSelected] = useState<string | null>(null);
+  // Several can be picked: a student in Γ΄ may still owe Α΄'s courses.
+  const [selected, setSelected] = useState<string[]>([]);
 
   // Storing the department is what ends onboarding: the root layout swaps to
-  // the tabs as soon as one is stored. The semester goes in with it.
-  const finish = (semester: string | null) => {
+  // the tabs as soon as one is stored. The semesters go in with it.
+  const finish = (semesters: string[]) => {
     if (!dept) return;
     haptics.success();
     setDepartment(dept);
-    if (semester) setSemester(semester);
+    setSemesters(semesters);
   };
 
   let body;
@@ -75,11 +76,15 @@ export default function OnboardingSemesterScreen() {
                 : displayNumeral(t('schedule.semester', { semester }))
             }
             trailing="check"
-            selected={selected === semester}
-            accessibilityRole="radio"
+            selected={selected.includes(semester)}
+            accessibilityRole="checkbox"
             onPress={() => {
               haptics.selection();
-              setSelected(semester);
+              setSelected((picked) =>
+                picked.includes(semester)
+                  ? picked.filter((one) => one !== semester)
+                  : [...picked, semester],
+              );
             }}
             testID={`semester-option-${semester}`}
           />
@@ -98,14 +103,14 @@ export default function OnboardingSemesterScreen() {
       <View style={styles.footer}>
         <Button
           label={t('semesterPicker.continue')}
-          disabled={selected === null}
+          disabled={selected.length === 0}
           onPress={() => finish(selected)}
           testID="semester-continue"
         />
         <Button
           label={t('semesterPicker.later')}
           variant="ghost"
-          onPress={() => finish(null)}
+          onPress={() => finish([])}
           testID="semester-later"
         />
       </View>

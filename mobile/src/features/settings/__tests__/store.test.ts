@@ -34,7 +34,7 @@ describe('settings', () => {
     expect(await saved()).toEqual({
       state: {
         departmentId: 'cs',
-        semester: null,
+        semesters: [],
         courseFilter: 'all',
         language: 'en',
         theme: 'dark',
@@ -42,17 +42,27 @@ describe('settings', () => {
         notifyAnnouncements: false,
         notifyDeadlines: false,
       },
-      version: 1,
+      version: 2,
     });
   });
 
-  it('remembers the semester but forgets it when the department changes', () => {
+  it('remembers the semesters but forgets them when the department changes', () => {
     useSettings.getState().setDepartment('cs');
-    useSettings.getState().setSemester('Γ΄');
-    expect(useSettings.getState().semester).toBe('Γ΄');
+    useSettings.getState().setSemesters(['Γ΄', 'Α΄']);
+    expect(useSettings.getState().semesters).toEqual(['Γ΄', 'Α΄']);
 
     useSettings.getState().setDepartment('mech');
-    expect(useSettings.getState().semester).toBeNull();
+    expect(useSettings.getState().semesters).toEqual([]);
+  });
+
+  it('carries a semester saved by an earlier version over as a list of one', async () => {
+    await AsyncStorage.setItem(
+      'settings',
+      JSON.stringify({ state: { departmentId: 'cs', semester: 'Γ΄' }, version: 1 }),
+    );
+    await useSettings.persist.rehydrate();
+    expect(useSettings.getState().semesters).toEqual(['Γ΄']);
+    expect('semester' in useSettings.getState()).toBe(false);
   });
 
   it('restores saved choices on the next launch', async () => {

@@ -75,7 +75,7 @@ async function setClassReminders(departmentId: string, now: Date): Promise<void>
       .filter((request) => request.identifier.startsWith(classPrefix))
       .map((request) => Notifications.cancelScheduledNotificationAsync(request.identifier)),
   );
-  const { notifyClasses, semester } = useSettings.getState();
+  const { notifyClasses, semesters } = useSettings.getState();
   if (!notifyClasses) return;
 
   const dept = encodeURIComponent(departmentId);
@@ -84,7 +84,7 @@ async function setClassReminders(departmentId: string, now: Date): Promise<void>
     getJson('/api/calendar', academicCalendarSchema).catch(() => null),
   ]);
   const courses = useSavedCourses.getState().courses ?? undefined;
-  const mine = mySchedule({ classes: timetable.classes, exams: [], courses, semester });
+  const mine = mySchedule({ classes: timetable.classes, exams: [], courses, semesters });
   if (!mine) return;
   const city = findDepartment(bundledDirectory, departmentId)?.city ?? null;
   const reminders = classReminders(

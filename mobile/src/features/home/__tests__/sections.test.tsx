@@ -36,7 +36,7 @@ async function renderSection(node: ReactNode) {
 beforeEach(() => {
   jest.clearAllMocks();
   (useRouter as jest.Mock).mockReturnValue({ push: jest.fn() });
-  useSettings.setState({ semester: null });
+  useSettings.setState({ semesters: [] });
   useSavedCourses.setState({ courses: null, updatedAt: null });
 });
 
@@ -54,7 +54,7 @@ describe('NextUpSection', () => {
   const tomorrow = (new Date().getDay() + 1) % 7 || 7;
 
   it("shows the next class of the student's semester from the timetable", async () => {
-    useSettings.setState({ semester: 'Α΄' });
+    useSettings.setState({ semesters: ['Α΄'] });
     respond({
       '/api/exams': schedule('exams', []),
       '/api/timetable': schedule('timetable', [
@@ -85,7 +85,7 @@ describe('NextUpSection', () => {
   });
 
   it('lists the rest of that day after the next class', async () => {
-    useSettings.setState({ semester: 'Α΄' });
+    useSettings.setState({ semesters: ['Α΄'] });
     respond({
       '/api/exams': schedule('exams', []),
       '/api/timetable': schedule('timetable', [
@@ -116,7 +116,7 @@ describe('NextUpSection', () => {
   });
 
   it('shows an exam of the semester when it comes before any class', async () => {
-    useSettings.setState({ semester: 'Δ΄' });
+    useSettings.setState({ semesters: ['Δ΄'] });
     const soon = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
     respond({
       '/api/exams': schedule('exams', [
@@ -165,7 +165,7 @@ describe('NextUpSection', () => {
     ).toBeOnTheScreen();
     await userEvent.setup().press(screen.getByTestId('home-semester-Α΄'));
 
-    expect(useSettings.getState().semester).toBe('Α΄');
+    expect(useSettings.getState().semesters).toEqual(['Α΄']);
     expect(await screen.findByText('Φυσική')).toBeOnTheScreen();
     expect(screen.queryByText('Δίκτυα')).toBeNull();
   });

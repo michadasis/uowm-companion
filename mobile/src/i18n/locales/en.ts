@@ -35,9 +35,9 @@ export const en: Messages = {
     language: 'Language',
   },
   semesterPicker: {
-    title: 'Which semester are you in?',
+    title: 'Which semesters are you in?',
     subtitle:
-      'You will see its classes and exams. In the spring it moves on by itself to the next semester of the same year.',
+      'Pick one or more, if you also owe courses from others. In the spring they move on by themselves to the next semester of the same year.',
     pde: 'Teaching Proficiency Programme',
     loading: 'Loading semesters…',
     unavailable: 'The department’s semesters did not load. You can pick it later in the Timetable.',
