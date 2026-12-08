@@ -29,6 +29,7 @@ describe('settings', () => {
     useSettings.getState().setDepartment('cs');
     useSettings.getState().setLanguage('en');
     useSettings.getState().setTheme('dark');
+    useSettings.getState().setNotifyClasses(true);
 
     expect(await saved()).toEqual({
       state: {
@@ -37,6 +38,8 @@ describe('settings', () => {
         courseFilter: 'all',
         language: 'en',
         theme: 'dark',
+        notifyClasses: true,
+        notifyAnnouncements: false,
       },
       version: 1,
     });

@@ -51,6 +51,9 @@ const config: ExpoConfig = {
     'expo-router',
     'expo-font',
     'expo-secure-store',
+    // Class reminders & new announcements, both set on the phone.
+    ['expo-notifications', { icon: './assets/adaptive-icon-monochrome.png', color: '#B45309' }],
+    'expo-background-task',
     [
       'expo-splash-screen',
       {

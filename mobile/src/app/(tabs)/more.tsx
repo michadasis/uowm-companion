@@ -19,6 +19,7 @@ import { openExternal } from '@/features/content/links';
 import { describeDepartment } from '@/features/departments/describe';
 import { findDepartment, useDirectory } from '@/features/departments/useDirectory';
 import { services } from '@/features/links/services';
+import { NotificationSettings } from '@/features/notifications/NotificationSettings';
 import { useSettings } from '@/features/settings/store';
 import type { Language } from '@/features/settings/store';
 import { useSavedCourses } from '@/features/universis/saved';
@@ -137,6 +138,8 @@ export default function MoreScreen() {
             />
           ) : null}
         </Card>
+
+        <NotificationSettings />
 
         <SectionHeader title={t('more.appearance.section')} />
         <Card style={styles.card}>

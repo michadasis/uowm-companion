@@ -17,6 +17,7 @@ import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { ThemeProvider, useTheme } from '@/design';
+import { NotificationsBridge } from '@/features/notifications/NotificationsBridge';
 import { useSettings, useSettingsHydrated } from '@/features/settings/store';
 import { AnimatedSplash } from '@/features/splash/AnimatedSplash';
 import { hydrateUniversisAuth } from '@/features/universis/auth';
@@ -96,6 +97,7 @@ export default function RootLayout() {
               {/* Open to both: a first launch signs in to find the department. */}
               <Stack.Screen name="universis-login" options={{ presentation: 'modal' }} />
             </Stack>
+            {onboarded ? <NotificationsBridge /> : null}
           </NavigationTheme>
         </ThemeProvider>
       </PersistQueryClientProvider>

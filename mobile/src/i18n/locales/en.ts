@@ -124,6 +124,23 @@ export const en: Messages = {
     webmail: { name: 'Webmail', hint: 'Your university email' },
     eudoxus: { name: 'Eudoxus', hint: 'The semester’s textbooks' },
   },
+  notifications: {
+    section: 'Notifications',
+    classes: 'Before each class',
+    classesHint: '15 minutes before, with the room. Not on holidays or breaks.',
+    announcements: 'New announcements',
+    announcementsHint: 'Your department’s, shortly after they are posted',
+    denied:
+      'Notifications for the app are turned off in your phone’s settings. Turn them on there to get them.',
+    unsupported: 'Notifications are only in the phone app.',
+    classBody: 'At {{time}}',
+    classBodyRoom: 'At {{time}}, {{room}}',
+    announcementTitle: 'New department announcement',
+    channels: {
+      classes: 'Class reminders',
+      announcements: 'Department announcements',
+    },
+  },
   course: {
     week: 'Every week',
     exam: 'Exam',

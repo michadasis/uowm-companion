@@ -18,6 +18,10 @@ interface Settings {
   courseFilter: CourseFilter;
   language: Language;
   theme: ThemePreference;
+  /** A reminder before each of the student's classes. */
+  notifyClasses: boolean;
+  /** A notification for each new announcement of the department. */
+  notifyAnnouncements: boolean;
 }
 
 interface SettingsActions {
@@ -26,6 +30,8 @@ interface SettingsActions {
   setCourseFilter: (courseFilter: CourseFilter) => void;
   setLanguage: (language: Language) => void;
   setTheme: (theme: ThemePreference) => void;
+  setNotifyClasses: (on: boolean) => void;
+  setNotifyAnnouncements: (on: boolean) => void;
 }
 
 export const defaultSettings: Settings = {
@@ -34,6 +40,8 @@ export const defaultSettings: Settings = {
   courseFilter: 'all',
   language: 'el',
   theme: 'system',
+  notifyClasses: false,
+  notifyAnnouncements: false,
 };
 
 /**
@@ -56,17 +64,29 @@ export const useSettings = create<Settings & SettingsActions>()(
         set({ language });
       },
       setTheme: (theme) => set({ theme }),
+      setNotifyClasses: (notifyClasses) => set({ notifyClasses }),
+      setNotifyAnnouncements: (notifyAnnouncements) => set({ notifyAnnouncements }),
     }),
     {
       name: 'settings',
       version: 1,
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: ({ departmentId, semester, courseFilter, language, theme }): Settings => ({
+      partialize: ({
         departmentId,
         semester,
         courseFilter,
         language,
         theme,
+        notifyClasses,
+        notifyAnnouncements,
+      }): Settings => ({
+        departmentId,
+        semester,
+        courseFilter,
+        language,
+        theme,
+        notifyClasses,
+        notifyAnnouncements,
       }),
       // Applied before hydration is reported as finished, so the first frame
       // is already in the saved language.
