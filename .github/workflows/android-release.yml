@@ -181,6 +181,15 @@ jobs:
           set -o pipefail
           WORKSPACE=$(ls -d *.xcworkspace | head -1)
           SCHEME=${WORKSPACE%.xcworkspace}
+          LOG="$RUNNER_TEMP/xcodebuild.log"
+          # Xcode's own output goes to a file; a line a minute says how far it
+          # has got, so a long build doesn't look stuck.
+          touch "$LOG"
+          ( while sleep 60; do
+              echo "… $(grep -cE '^(CompileC|SwiftCompile|CompileSwift) ' "$LOG") files compiled"
+            done ) &
+          PROGRESS=$!
+          trap 'kill $PROGRESS 2> /dev/null || true' EXIT
           xcodebuild archive \
             -workspace "$WORKSPACE" \
             -scheme "$SCHEME" \
@@ -189,12 +198,12 @@ jobs:
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/app.xcarchive" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || {
-              grep -E "error:|\*\* ARCHIVE FAILED" "$RUNNER_TEMP/xcodebuild.log" | head -40
-              tail -n 60 "$RUNNER_TEMP/xcodebuild.log"
+            > "$LOG" 2>&1 || {
+              grep -E "error:|\*\* ARCHIVE FAILED" "$LOG" | head -40
+              tail -n 60 "$LOG"
               exit 1
             }
-          tail -n 5 "$RUNNER_TEMP/xcodebuild.log"
+          tail -n 5 "$LOG"
 
       - name: Package the IPA
         run: |
