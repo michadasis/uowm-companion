@@ -5,6 +5,9 @@ import type { StyleProp, ViewStyle } from 'react-native';
 
 import { isoDay, weekDates } from '@/features/calendar/status';
 
+// How many weeks either side of the one shown are drawn, ready to slide in.
+const nearWeeks = 2;
+
 export interface WeekStripProps {
   /** Every day the cards below run through, in order. */
   dates: Date[];
@@ -49,6 +52,11 @@ export function WeekStrip({
     return found;
   }, [dates]);
 
+  const shownIndex = Math.max(
+    0,
+    weeks.findIndex((week) => isoDay(week.monday) === shownWeek),
+  );
+
   // Still within a week; from a Sunday's card to the next Monday's, the strip
   // moves one week's width.
   const translateX = useMemo(() => {
@@ -68,19 +76,24 @@ export function WeekStrip({
         testID="menu-week-row"
         style={{ flexDirection: 'row', width: width * weeks.length, transform: [{ translateX }] }}
       >
-        {weeks.map((week) => (
-          <View
-            key={isoDay(week.monday)}
-            style={[{ width, flexDirection: 'row' }, rowStyle]}
-            // The weeks out of sight are kept from screen readers.
-            importantForAccessibility={
-              isoDay(week.monday) === shownWeek ? 'auto' : 'no-hide-descendants'
-            }
-            accessibilityElementsHidden={isoDay(week.monday) !== shownWeek}
-          >
-            {[...weekDates(week.monday, false).values()].map((date) => renderDay(date))}
-          </View>
-        ))}
+        {weeks.map((week, k) =>
+          // Only the weeks near the one shown are drawn; the rest keep their
+          // place empty, so opening the Λέσχη sets up a few dozen days, not
+          // every day of the months either side.
+          Math.abs(k - shownIndex) > nearWeeks ? (
+            <View key={isoDay(week.monday)} style={{ width }} />
+          ) : (
+            <View
+              key={isoDay(week.monday)}
+              style={[{ width, flexDirection: 'row' }, rowStyle]}
+              // The weeks out of sight are kept from screen readers.
+              importantForAccessibility={k === shownIndex ? 'auto' : 'no-hide-descendants'}
+              accessibilityElementsHidden={k !== shownIndex}
+            >
+              {[...weekDates(week.monday, false).values()].map((date) => renderDay(date))}
+            </View>
+          ),
+        )}
       </Animated.View>
     </View>
   );

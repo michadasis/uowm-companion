@@ -58,4 +58,27 @@ describe('WeekStrip', () => {
     await act(() => scrollX.setValue(step * 4));
     expect(offset()).toBe(-width);
   });
+  it("draws only the weeks near the one shown, keeping the others' place", async () => {
+    // Ten weeks of days, from Monday 2 November 2026; the fourth week is shown.
+    const many = Array.from({ length: 70 }, (_, i) => new Date(2026, 10, 2 + i, 12));
+    await render(
+      <WeekStrip
+        dates={many}
+        scrollX={new Animated.Value(0)}
+        step={step}
+        width={width}
+        shownWeek="2026-11-23"
+        renderDay={(date) => <Text key={isoDay(date)}>{isoDay(date)}</Text>}
+      />,
+    );
+    const drawn = (day: string) => screen.queryByText(day, { includeHiddenElements: true });
+    // Two weeks either side of it are drawn, ready to slide in…
+    expect(drawn('2026-11-09')).toBeTruthy();
+    expect(drawn('2026-12-13')).toBeTruthy();
+    // …& the ones further off aren't, though the row stays ten weeks wide.
+    expect(drawn('2026-12-14')).toBeNull();
+    expect(drawn('2026-11-08')).toBeNull();
+    const row = screen.getByTestId('menu-week-row').props.style as { width: number };
+    expect(row.width).toBe(width * 10);
+  });
 });
