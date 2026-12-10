@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import {
   Animated,
   FlatList,
+  PixelRatio,
   ScrollView,
   StyleSheet,
   useWindowDimensions,
@@ -46,6 +47,15 @@ const reachDays = 120;
 // How much of the cards either side shows, & the gap between cards.
 const peek = 16;
 const gap = 8;
+
+/**
+ * How far one card is from the next, for a list this wide: a whole number of
+ * the screen's pixels, so every card lands on a pixel & none drifts.
+ */
+function stepFor(width: number): number {
+  const ratio = PixelRatio.get();
+  return Math.round((Math.max(width - peek * 2, 200) + gap) * ratio) / ratio;
+}
 
 function itemText(item: MenuItem, language: Language): string {
   return language === 'en' ? item.en || item.el : item.el;
@@ -221,16 +231,25 @@ export function MenuView({ now = new Date(), city = null }: MenuViewProps) {
   // Where the cards are scrolled to, live: the week strip above moves with it.
   const [scrollX] = useState(() => new Animated.Value(0));
 
-  const cardWidth = Math.max((area?.width ?? window.width) - peek * 2, 200);
-  const step = cardWidth + gap;
+  const step = stepFor(area?.width ?? window.width);
+  const cardWidth = step - gap;
   const shown = dates[index] ?? now;
+  // Where each card stops, set out one by one: Android cuts a snapping
+  // "every so far" down to whole pixels, & the shortfall piles up over the
+  // months of cards before today. Each stop is a quarter of a pixel past its
+  // card, so that cutting lands it on the card's own pixel.
+  const snapOffsets = useMemo(() => {
+    const ratio = PixelRatio.get();
+    const pixels = Math.round(step * ratio);
+    return dates.map((_, i) => (i * pixels + 0.25) / ratio);
+  }, [dates, step]);
 
   const onLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
     if (width !== area?.width || height !== area?.height) {
       setArea({ width, height });
       // The strip starts where the cards do, on the day shown.
-      scrollX.setValue(index * (Math.max(width - peek * 2, 200) + gap));
+      scrollX.setValue(index * stepFor(width));
     }
   };
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -354,8 +373,7 @@ export function MenuView({ now = new Date(), city = null }: MenuViewProps) {
             renderItem={renderDay}
             extraData={[showBreakfast, language, calendar, cardWidth]}
             showsHorizontalScrollIndicator={false}
-            snapToInterval={step}
-            snapToAlignment="start"
+            snapToOffsets={snapOffsets}
             decelerationRate="fast"
             disableIntervalMomentum
             contentContainerStyle={{ paddingHorizontal: peek - gap / 2 }}
