@@ -389,7 +389,6 @@ export const el = {
     today: 'Σήμερα',
     tomorrow: 'Αύριο',
     yesterday: 'Χθες',
-    now: 'Τώρα',
     breakfastEveryDay: 'Ίδιο κάθε μέρα',
     week: 'Εβδομάδα {{week}}',
     noMeal: 'Δεν υπάρχει μενού γι’ αυτό το γεύμα.',

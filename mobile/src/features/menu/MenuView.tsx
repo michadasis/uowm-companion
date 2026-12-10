@@ -1,15 +1,20 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import {
+  Animated,
+  FlatList,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 
 import {
   Card,
   CardSkeleton,
   createStyles,
-  DayStripButton,
   Icon,
-  PressableScale,
   ScreenTitle,
   SkeletonGroup,
   StateView,
@@ -19,13 +24,15 @@ import {
 import { daysBetween } from '@/features/calendar/entries';
 import { addDays, isoDay, weekDates } from '@/features/calendar/status';
 import { useCalendar } from '@/features/calendar/useCalendar';
+import { useSettings } from '@/features/settings/store';
 import type { Language } from '@/features/settings/store';
 import { isNetworkError } from '@/lib/api';
 
 import { closureMessage, closureOn } from './closure';
 import { daysForDate } from './cycle';
+import { DayDot } from './DayDot';
+import { WeekStrip } from './WeekStrip';
 import { dayLabel } from './format';
-import { mealFor } from './hours';
 import type { BreakfastGroup, Meal, MenuItem, MenuResponse } from './schema';
 import { courses } from './schema';
 import { todayName, useMenu } from './useMenu';
@@ -44,36 +51,41 @@ function itemText(item: MenuItem, language: Language): string {
   return language === 'en' ? item.en || item.el : item.el;
 }
 
+/**
+ * How tightly a card sets its day, for the day to fit the screen without
+ * breakfast: 0 as roomy as the rest of the app, each step after it a little
+ * smaller or closer, & the last with each course's name beside its dishes.
+ * A card stops at the roomiest that fits.
+ */
+type Density = 0 | 1 | 2 | 3;
+const tightest: Density = 3;
+const dishType = {
+  main: ['heading', 'subheading', 'subheading', 'label'],
+  other: ['body', 'callout', 'callout', 'caption'],
+} as const;
+
 /** A meal's courses, each its name over its dishes, under the meal's title. */
 function MealBlock({
   kind,
   meal,
-  now,
+  density,
   language,
 }: {
   kind: 'lunch' | 'dinner';
   meal: Meal;
-  /** Set on today's card while this is the meal being served, or the next. */
-  now: boolean;
+  density: Density;
   language: Language;
 }) {
   const { t } = useTranslation();
   const styles = useStyles();
   const filled = courses.filter((course) => meal[course].length > 0);
   return (
-    <View style={styles.meal} testID={`menu-meal-${kind}`}>
+    <View style={[styles.meal, densityGap[density]]} testID={`menu-meal-${kind}`}>
       <View style={styles.mealTitle}>
         <Icon name={kind} size={18} color="primary" />
         <Text variant="subheading" style={styles.grow}>
           {t(`menu.meals.${kind}`)}
         </Text>
-        {now ? (
-          <View style={styles.nowPill}>
-            <Text variant="overline" color="onPrimary">
-              {t('menu.now')}
-            </Text>
-          </View>
-        ) : null}
       </View>
       {filled.length === 0 ? (
         <Text variant="callout" color="textMuted">
@@ -81,15 +93,25 @@ function MealBlock({
         </Text>
       ) : (
         filled.map((course) => (
-          <View key={course} style={styles.course}>
-            <Text variant="caption" color="primary">
+          // At the tightest, the course's name sits beside its dishes, not over them.
+          <View
+            key={course}
+            style={[styles.course, density === tightest ? styles.courseRow : null]}
+          >
+            <Text
+              variant="caption"
+              color="primary"
+              style={density === tightest ? styles.courseName : null}
+            >
               {t(`menu.courses.${course}`)}
             </Text>
-            {meal[course].map((item, index) => (
-              <Text key={index} variant={course === 'main' ? 'heading' : 'body'}>
-                {itemText(item, language)}
-              </Text>
-            ))}
+            <View style={styles.dishes}>
+              {meal[course].map((item, index) => (
+                <Text key={index} variant={dishType[course === 'main' ? 'main' : 'other'][density]}>
+                  {itemText(item, language)}
+                </Text>
+              ))}
+            </View>
           </View>
         ))
       )}
@@ -97,31 +119,14 @@ function MealBlock({
   );
 }
 
-/** Breakfast, the same every day: folded under the day's meals until asked for. */
-function BreakfastBlock({
-  groups,
-  open,
-  onToggle,
-  language,
-}: {
-  groups: BreakfastGroup[];
-  open: boolean;
-  onToggle: () => void;
-  language: Language;
-}) {
+/** Breakfast, the same every day, over the day's meals for a student who has it shown. */
+function BreakfastBlock({ groups, language }: { groups: BreakfastGroup[]; language: Language }) {
   const { t } = useTranslation();
   const styles = useStyles();
   if (groups.length === 0) return null;
   return (
-    <View style={[styles.meal, styles.rule]}>
-      <PressableScale
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        accessibilityLabel={t('menu.meals.breakfast')}
-        onPress={onToggle}
-        style={styles.mealTitle}
-        testID="menu-breakfast-toggle"
-      >
+    <View style={styles.meal} testID="menu-meal-breakfast">
+      <View style={styles.mealTitle}>
         <Icon name="breakfast" size={18} color="primary" />
         <Text variant="subheading" style={styles.grow}>
           {t('menu.meals.breakfast')}
@@ -129,22 +134,19 @@ function BreakfastBlock({
         <Text variant="caption" color="textSubtle">
           {t('menu.breakfastEveryDay')}
         </Text>
-        <Icon name={open ? 'close' : 'forward'} size={16} color="textSubtle" />
-      </PressableScale>
-      {open
-        ? groups.map((group) => (
-            <View key={group.category} style={styles.course}>
-              <Text variant="caption" color="primary">
-                {t(`menu.breakfastCategories.${group.category}`, {
-                  defaultValue: group.category,
-                })}
-              </Text>
-              <Text variant="body">
-                {group.items.map((item) => itemText(item, language)).join(', ')}
-              </Text>
-            </View>
-          ))
-        : null}
+      </View>
+      {groups.map((group) => (
+        <View key={group.category} style={styles.course}>
+          <Text variant="caption" color="primary">
+            {t(`menu.breakfastCategories.${group.category}`, {
+              defaultValue: group.category,
+            })}
+          </Text>
+          <Text variant="body">
+            {group.items.map((item) => itemText(item, language)).join(', ')}
+          </Text>
+        </View>
+      ))}
     </View>
   );
 }
@@ -206,25 +208,35 @@ export function MenuView({ now = new Date(), city = null }: MenuViewProps) {
   // week to many once the whole menu is in, & today moves within it.
   const [offset, setOffset] = useState(0);
   const index = Math.min(Math.max(todayIndex + offset, 0), dates.length - 1);
-  const [breakfastOpen, setBreakfastOpen] = useState(false);
-  const [area, setArea] = useState({ width: window.width, height: window.height * 0.6 });
+  // Breakfast is the same every day, so it shows only for a student who asks
+  // for it, in Περισσότερα; without it, a day fits its card without scrolling.
+  const showBreakfast = useSettings((s) => s.showBreakfast);
+  // The room the cards have, measured: no card is laid out before it is known,
+  // so each fits itself to its real size once.
+  const [area, setArea] = useState<{ width: number; height: number } | null>(null);
   const list = useRef<FlatList<Date>>(null);
   // A list can report being at its very start while it opens on today; until
   // the cards are touched, that is no swipe back to the first day.
   const touched = useRef(false);
+  // Where the cards are scrolled to, live: the week strip above moves with it.
+  const [scrollX] = useState(() => new Animated.Value(0));
 
-  const cardWidth = Math.max(area.width - peek * 2, 200);
+  const cardWidth = Math.max((area?.width ?? window.width) - peek * 2, 200);
   const step = cardWidth + gap;
   const shown = dates[index] ?? now;
-  const currentMeal = mealFor(now);
 
   const onLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
-    if (width !== area.width || height !== area.height) setArea({ width, height });
+    if (width !== area?.width || height !== area?.height) {
+      setArea({ width, height });
+      // The strip starts where the cards do, on the day shown.
+      scrollX.setValue(index * (Math.max(width - peek * 2, 200) + gap));
+    }
   };
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const x = event.nativeEvent.contentOffset.x;
     if (!touched.current && x < step / 2) return;
+    scrollX.setValue(x);
     const next = Math.round(x / step);
     if (next !== index && next >= 0 && next < dates.length) setOffset(next - todayIndex);
   };
@@ -292,16 +304,14 @@ export function MenuView({ now = new Date(), city = null }: MenuViewProps) {
       date={date}
       menu={data}
       width={cardWidth}
-      height={area.height}
+      height={area?.height ?? 0}
       relative={relative(date)}
       isToday={isoDay(date) === todayIso}
-      currentMeal={currentMeal}
       notice={(() => {
         const closure = calendar ? closureOn(calendar, date, city) : null;
         return closure ? closureMessage(closure, t) : null;
       })()}
-      breakfastOpen={breakfastOpen}
-      onToggleBreakfast={() => setBreakfastOpen((open) => !open)}
+      showBreakfast={showBreakfast}
       language={language}
     />
   );
@@ -309,49 +319,57 @@ export function MenuView({ now = new Date(), city = null }: MenuViewProps) {
   return (
     <View style={styles.screen}>
       {header}
-      <View style={styles.days}>
-        {week.map((date) => {
+      <WeekStrip
+        dates={dates}
+        scrollX={scrollX}
+        step={step}
+        width={area?.width ?? window.width}
+        shownWeek={isoDay(week[0]!)}
+        rowStyle={styles.days}
+        renderDay={(date) => {
           const name = todayName(date);
           return (
-            <DayStripButton
-              key={name}
+            <DayDot
+              key={isoDay(date)}
               label={dayLabel(name, language, 'short')}
               date={date}
               selected={isoDay(date) === isoDay(shown)}
               today={isoDay(date) === todayIso}
               off={!daysForDate(data, date).some((d) => d.day === name)}
-              fill
               onPress={() => jumpTo(date)}
-              testID={`menu-day-${name}`}
+              testID={`menu-day-${isoDay(date)}`}
             />
           );
-        })}
-      </View>
-      <View style={styles.pager} onLayout={onLayout}>
-        <FlatList
-          ref={list}
-          testID="menu-days"
-          data={dates}
-          horizontal
-          keyExtractor={(date) => isoDay(date)}
-          renderItem={renderDay}
-          extraData={[breakfastOpen, language, calendar, cardWidth, area.height]}
-          showsHorizontalScrollIndicator={false}
-          snapToInterval={step}
-          snapToAlignment="start"
-          decelerationRate="fast"
-          disableIntervalMomentum
-          contentContainerStyle={{ paddingHorizontal: peek - gap / 2 }}
-          getItemLayout={(_, i) => ({ length: step, offset: step * i, index: i })}
-          initialScrollIndex={todayIndex}
-          initialNumToRender={3}
-          windowSize={5}
-          onScroll={onScroll}
-          onScrollBeginDrag={() => {
-            touched.current = true;
-          }}
-          scrollEventThrottle={16}
-        />
+        }}
+      />
+      <View style={styles.pager} onLayout={onLayout} testID="menu-pager">
+        {area ? (
+          <FlatList
+            ref={list}
+            testID="menu-days"
+            data={dates}
+            horizontal
+            // A new height lays every card out afresh, to fit it.
+            keyExtractor={(date) => `${isoDay(date)}:${Math.round(area.height)}`}
+            renderItem={renderDay}
+            extraData={[showBreakfast, language, calendar, cardWidth]}
+            showsHorizontalScrollIndicator={false}
+            snapToInterval={step}
+            snapToAlignment="start"
+            decelerationRate="fast"
+            disableIntervalMomentum
+            contentContainerStyle={{ paddingHorizontal: peek - gap / 2 }}
+            getItemLayout={(_, i) => ({ length: step, offset: step * i, index: i })}
+            initialScrollIndex={todayIndex}
+            initialNumToRender={3}
+            windowSize={5}
+            onScroll={onScroll}
+            onScrollBeginDrag={() => {
+              touched.current = true;
+            }}
+            scrollEventThrottle={16}
+          />
+        ) : null}
       </View>
     </View>
   );
@@ -364,10 +382,8 @@ function DayCard({
   height,
   relative,
   isToday,
-  currentMeal,
   notice,
-  breakfastOpen,
-  onToggleBreakfast,
+  showBreakfast,
   language,
 }: {
   date: Date;
@@ -376,15 +392,31 @@ function DayCard({
   height: number;
   relative: string | null;
   isToday: boolean;
-  currentMeal: ReturnType<typeof mealFor>;
   notice: string | null;
-  breakfastOpen: boolean;
-  onToggleBreakfast: () => void;
+  showBreakfast: boolean;
   language: Language;
 }) {
   const styles = useStyles();
   const name = todayName(date);
   const day = daysForDate(menu, date).find((d) => d.day === name);
+  // With breakfast folded the day fits the card without scrolling: measured,
+  // it is set tighter a step at a time until it does. Only a day too long for
+  // even the tightest, on a small screen, still scrolls rather than be cut.
+  const [density, setDensity] = useState<Density>(0);
+  const [viewport, setViewport] = useState(0);
+  const [content, setContent] = useState(0);
+  // The latest of each measure, as the two arrive in either order.
+  const measured = useRef({ viewport: 0, content: 0 });
+  const overflows = viewport > 0 && content > viewport + 1;
+  // Each measure that finds the day too long for the card sets it a step
+  // tighter; the next measure says whether that was enough. Room to spare
+  // stays at the bottom, the courses kept close together.
+  const fit = () => {
+    const { viewport: v, content: c } = measured.current;
+    if (!showBreakfast && v > 0 && c > v + 1) {
+      setDensity((d) => (d < tightest ? ((d + 1) as Density) : d));
+    }
+  };
   const heading = new Intl.DateTimeFormat(language === 'el' ? 'el-GR' : 'en-GB', {
     weekday: 'long',
     day: 'numeric',
@@ -395,39 +427,61 @@ function DayCard({
       <Card padded={false} style={[styles.card, { width }]} testID={`menu-card-${isoDay(date)}`}>
         <ScrollView
           nestedScrollEnabled
+          scrollEnabled={showBreakfast || (overflows && density === tightest)}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.cardContent}
+          onLayout={(event) => {
+            const next = event.nativeEvent.layout.height;
+            if (next === measured.current.viewport) return;
+            measured.current.viewport = next;
+            setViewport(next);
+            fit();
+          }}
+          onContentSizeChange={(_, h) => {
+            measured.current.content = h;
+            setContent(h);
+            fit();
+          }}
+          contentContainerStyle={[
+            styles.cardContent,
+            densityGap[density],
+            density >= 2 ? styles.cardContentTight : null,
+          ]}
+          testID={`menu-card-scroll-${isoDay(date)}`}
         >
-          <View style={styles.cardHeader}>
-            <Text variant="heading" style={styles.grow} accessibilityRole="header">
-              {heading.charAt(0).toLocaleUpperCase() + heading.slice(1)}
-            </Text>
-            {relative ? (
-              <View style={[styles.dayPill, isToday ? styles.dayPillToday : null]}>
-                <Text variant="overline" color={isToday ? 'onPrimary' : 'onPrimaryMuted'}>
-                  {relative}
-                </Text>
-              </View>
+          {/* The date sits the same small step above the first meal on every
+              screen, whatever the card's density. */}
+          <View style={styles.dateGroup}>
+            <View style={styles.cardHeader}>
+              <Text variant="heading" style={styles.grow} accessibilityRole="header">
+                {heading.charAt(0).toLocaleUpperCase() + heading.slice(1)}
+              </Text>
+              {relative ? (
+                <View style={[styles.dayPill, isToday ? styles.dayPillToday : null]}>
+                  <Text variant="overline" color={isToday ? 'onPrimary' : 'onPrimaryMuted'}>
+                    {relative}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+            {notice ? <ClosureBanner message={notice} /> : null}
+            {showBreakfast && menu.breakfast.length > 0 ? (
+              <>
+                <BreakfastBlock groups={menu.breakfast} language={language} />
+                <View style={styles.rule} />
+              </>
             ) : null}
+            <MealBlock
+              kind="lunch"
+              meal={day?.lunch ?? noMeal}
+              density={density}
+              language={language}
+            />
           </View>
-          {notice ? <ClosureBanner message={notice} /> : null}
-          <MealBlock
-            kind="lunch"
-            meal={day?.lunch ?? noMeal}
-            now={isToday && currentMeal !== 'dinner'}
-            language={language}
-          />
           <View style={styles.rule} />
           <MealBlock
             kind="dinner"
             meal={day?.dinner ?? noMeal}
-            now={isToday && currentMeal === 'dinner'}
-            language={language}
-          />
-          <BreakfastBlock
-            groups={menu.breakfast}
-            open={breakfastOpen}
-            onToggle={onToggleBreakfast}
+            density={density}
             language={language}
           />
         </ScrollView>
@@ -435,6 +489,9 @@ function DayCard({
     </View>
   );
 }
+
+// The space between a card's parts, & between a meal's courses, at each density.
+const densityGap = [{ gap: 12 }, { gap: 8 }, { gap: 6 }, { gap: 4 }] as const;
 
 const useStyles = createStyles((theme) => ({
   screen: {
@@ -448,9 +505,8 @@ const useStyles = createStyles((theme) => ({
   days: {
     flexDirection: 'row',
     paddingHorizontal: theme.spacing[4],
-    paddingTop: theme.spacing[4],
-    paddingBottom: theme.spacing[3],
-    gap: theme.spacing[1],
+    paddingTop: theme.spacing[3],
+    paddingBottom: theme.spacing[2],
   },
   pager: {
     flex: 1,
@@ -466,6 +522,12 @@ const useStyles = createStyles((theme) => ({
   cardContent: {
     padding: theme.spacing[4],
     gap: theme.spacing[3],
+  },
+  cardContentTight: {
+    paddingVertical: theme.spacing[3],
+  },
+  dateGroup: {
+    gap: theme.spacing[2],
   },
   cardHeader: {
     flexDirection: 'row',
@@ -488,17 +550,25 @@ const useStyles = createStyles((theme) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing[2],
-  },
-  nowPill: {
-    paddingHorizontal: theme.spacing[2],
-    paddingVertical: 2,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.primary,
+    // A breath between a meal's name & its first course.
+    marginBottom: theme.spacing[1],
   },
   // In line with the meal's name, past its small picture.
   course: {
     gap: 2,
     paddingLeft: 18 + theme.spacing[2],
+  },
+  courseRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: theme.spacing[2],
+  },
+  courseName: {
+    width: 92,
+  },
+  dishes: {
+    flex: 1,
+    gap: 2,
   },
   grow: {
     flex: 1,

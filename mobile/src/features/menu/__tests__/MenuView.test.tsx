@@ -6,6 +6,8 @@ import { Dimensions } from 'react-native';
 import '@/i18n';
 import * as api from '@/lib/api';
 
+import { useSettings } from '@/features/settings/store';
+
 import { MenuView } from '../MenuView';
 import type { MenuResponse } from '../schema';
 import type { AcademicCalendar } from '@/features/calendar/schema';
@@ -49,15 +51,29 @@ const menu: MenuResponse = {
 };
 
 // Monday 23 November 2026 at 13:00, when lunch is served.
-function renderMenu(now = new Date(2026, 10, 23, 13)) {
+async function renderMenu(now = new Date(2026, 10, 23, 13)) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  return render(<MenuView now={now} />, { wrapper });
+  const view = await render(<MenuView now={now} />, { wrapper });
+  // The cards are laid out once the room for them is measured, which a
+  // device reports & the tests do here, once the menu is in.
+  const pager = await screen.findByTestId('menu-pager').catch(() => null);
+  if (pager) {
+    await act(() =>
+      fireEvent(pager, 'layout', {
+        nativeEvent: { layout: { x: 0, y: 0, width: Dimensions.get('window').width, height: 600 } },
+      }),
+    );
+  }
+  return view;
 }
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  useSettings.setState({ showBreakfast: false });
+});
 
 // One card's width & the gap after it, as the screen lays them out at the
 // test window's width: what one swipe moves the list by.
@@ -103,21 +119,6 @@ describe('MenuView', () => {
     );
   });
 
-  it('marks the meal being served, lunch at midday & dinner in the evening', async () => {
-    serve(menu);
-    await renderMenu();
-    const today = within(await screen.findByTestId('menu-card-2026-11-23'));
-    expect(today.getByTestId('menu-meal-lunch')).toHaveTextContent(/Τώρα/);
-    expect(today.getByTestId('menu-meal-dinner')).not.toHaveTextContent(/Τώρα/);
-  });
-
-  it('marks dinner once lunch is over', async () => {
-    serve(menu);
-    await renderMenu(new Date(2026, 10, 23, 18, 30));
-    const today = within(await screen.findByTestId('menu-card-2026-11-23'));
-    expect(today.getByTestId('menu-meal-dinner')).toHaveTextContent(/Τώρα/);
-  });
-
   it('says when a meal has no menu', async () => {
     serve(menu);
     await renderMenu();
@@ -127,17 +128,22 @@ describe('MenuView', () => {
     );
   });
 
-  it('keeps breakfast, the same every day, folded until asked for', async () => {
+  it('leaves breakfast, the same every day, off the cards unless asked for', async () => {
     serve(menu);
-    const user = userEvent.setup();
     await renderMenu();
     await screen.findByText('Μοσχαράκι κοκκινιστό');
+
+    expect(screen.queryByTestId('menu-meal-breakfast')).toBeNull();
     expect(screen.queryByText('Τσάι')).toBeNull();
+  });
 
-    await user.press(screen.getAllByTestId('menu-breakfast-toggle')[0]!);
+  it('shows breakfast over lunch once it is turned on in Περισσότερα', async () => {
+    useSettings.setState({ showBreakfast: true });
+    serve(menu);
+    await renderMenu();
 
-    expect(screen.getAllByText('Ροφήματα')[0]).toBeOnTheScreen();
-    expect(screen.getAllByText('Τσάι')[0]).toBeOnTheScreen();
+    const today = await screen.findByTestId('menu-card-2026-11-23');
+    expect(today).toHaveTextContent(/Πρωινό.*Ροφήματα.*Τσάι.*Μεσημεριανό.*Βραδινό/);
   });
 
   it('explains when there is no menu at all', async () => {
@@ -160,6 +166,69 @@ describe('MenuView', () => {
     await renderMenu(new Date(2025, 9, 13, 12));
 
     expect(await screen.findByText('Φασολάδα')).toBeOnTheScreen();
+  });
+
+  describe('fitting the day to the card', () => {
+    const card = () => screen.getByTestId('menu-card-scroll-2026-11-23');
+    const measure = (viewport: number, content: number) => {
+      fireEvent(card(), 'layout', {
+        nativeEvent: { layout: { x: 0, y: 0, width: 300, height: viewport } },
+      });
+      fireEvent(card(), 'contentSizeChange', 300, content);
+    };
+
+    it('sets a day that fits roomily, & lets it stay put', async () => {
+      serve(menu);
+      await renderMenu();
+      await act(() => measure(500, 400));
+
+      expect(card()).toHaveProp('scrollEnabled', false);
+      expect(screen.getByText('Μοσχαράκι κοκκινιστό')).toHaveStyle({ fontSize: 19 });
+    });
+
+    it('sets a long day tighter, a step at a time, stopping at the first that fits', async () => {
+      serve(menu);
+      await renderMenu();
+      const dish = () => screen.getByText('Μοσχαράκι κοκκινιστό');
+      const besideItsDishes = () => screen.queryAllByText('Κυρίως πιάτο')[0];
+
+      await act(() => measure(400, 520));
+      expect(dish()).toHaveStyle({ fontSize: 16 });
+      await act(() => fireEvent(card(), 'contentSizeChange', 300, 450));
+      expect(dish()).toHaveStyle({ fontSize: 16 });
+      expect(besideItsDishes()).not.toHaveStyle({ width: 92 });
+
+      // The tightest sets each course's name beside its dishes.
+      await act(() => fireEvent(card(), 'contentSizeChange', 300, 420));
+      expect(dish()).toHaveStyle({ fontSize: 14 });
+      expect(besideItsDishes()).toHaveStyle({ width: 92 });
+
+      // Fitted: it stays put, & doesn't scroll.
+      await act(() => fireEvent(card(), 'contentSizeChange', 300, 390));
+      expect(dish()).toHaveStyle({ fontSize: 14 });
+      expect(card()).toHaveProp('scrollEnabled', false);
+    });
+
+    it('scrolls only a day too long for even the tightest', async () => {
+      serve(menu);
+      await renderMenu();
+      await act(() => measure(300, 600));
+      await act(() => fireEvent(card(), 'contentSizeChange', 300, 500));
+      await act(() => fireEvent(card(), 'contentSizeChange', 300, 450));
+      await act(() => fireEvent(card(), 'contentSizeChange', 300, 420));
+
+      expect(card()).toHaveProp('scrollEnabled', true);
+    });
+
+    it('lets a day with breakfast shown scroll, set as roomily as ever', async () => {
+      useSettings.setState({ showBreakfast: true });
+      serve(menu);
+      await renderMenu();
+      await act(() => measure(300, 600));
+
+      expect(card()).toHaveProp('scrollEnabled', true);
+      expect(screen.getByText('Μοσχαράκι κοκκινιστό')).toHaveStyle({ fontSize: 19 });
+    });
   });
 
   describe('when the restaurant may be closed', () => {
