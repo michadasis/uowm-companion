@@ -41,6 +41,7 @@ describe('settings', () => {
         notifyClasses: true,
         notifyAnnouncements: false,
         notifyDeadlines: false,
+        showBreakfast: false,
       },
       version: 2,
     });

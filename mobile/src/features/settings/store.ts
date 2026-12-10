@@ -27,6 +27,8 @@ interface Settings {
   notifyAnnouncements: boolean;
   /** A reminder before each eClass deadline, once eClass is connected. */
   notifyDeadlines: boolean;
+  /** Whether the Λέσχη shows breakfast, the same every day, over the day's meals. */
+  showBreakfast: boolean;
 }
 
 interface SettingsActions {
@@ -38,6 +40,7 @@ interface SettingsActions {
   setNotifyClasses: (on: boolean) => void;
   setNotifyAnnouncements: (on: boolean) => void;
   setNotifyDeadlines: (on: boolean) => void;
+  setShowBreakfast: (on: boolean) => void;
 }
 
 export const defaultSettings: Settings = {
@@ -49,6 +52,7 @@ export const defaultSettings: Settings = {
   notifyClasses: false,
   notifyAnnouncements: false,
   notifyDeadlines: false,
+  showBreakfast: false,
 };
 
 /**
@@ -74,6 +78,7 @@ export const useSettings = create<Settings & SettingsActions>()(
       setNotifyClasses: (notifyClasses) => set({ notifyClasses }),
       setNotifyAnnouncements: (notifyAnnouncements) => set({ notifyAnnouncements }),
       setNotifyDeadlines: (notifyDeadlines) => set({ notifyDeadlines }),
+      setShowBreakfast: (showBreakfast) => set({ showBreakfast }),
     }),
     {
       name: 'settings',
@@ -97,6 +102,7 @@ export const useSettings = create<Settings & SettingsActions>()(
         notifyClasses,
         notifyAnnouncements,
         notifyDeadlines,
+        showBreakfast,
       }): Settings => ({
         departmentId,
         semesters,
@@ -106,6 +112,7 @@ export const useSettings = create<Settings & SettingsActions>()(
         notifyClasses,
         notifyAnnouncements,
         notifyDeadlines,
+        showBreakfast,
       }),
       // Applied before hydration is reported as finished, so the first frame
       // is already in the saved language.

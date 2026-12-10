@@ -427,6 +427,11 @@ export const el = {
       section: 'Το τμήμα μου',
       change: 'Αλλαγή τμήματος',
     },
+    lesxi: {
+      section: 'Λέσχη',
+      breakfast: 'Πρωινό στη Λέσχη',
+      breakfastHint: 'Το πρωινό, ίδιο κάθε μέρα, πάνω από το μεσημεριανό',
+    },
     appearance: {
       section: 'Εμφάνιση',
       theme: 'Θέμα',

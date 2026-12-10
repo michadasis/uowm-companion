@@ -3,7 +3,7 @@ import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import type { Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, View } from 'react-native';
 
 import {
   Card,
@@ -15,6 +15,7 @@ import {
   SectionHeader,
   SegmentedControl,
   Text,
+  useTheme,
 } from '@/design';
 import { openExternal } from '@/features/content/links';
 import { useEclassLink } from '@/features/eclass/link';
@@ -38,6 +39,9 @@ export default function MoreScreen() {
   const theme = useSettings((settings) => settings.theme);
   const setTheme = useSettings((settings) => settings.setTheme);
   const setLanguage = useSettings((settings) => settings.setLanguage);
+  const showBreakfast = useSettings((settings) => settings.showBreakfast);
+  const setShowBreakfast = useSettings((settings) => settings.setShowBreakfast);
+  const { colors } = useTheme();
   const department = findDepartment(directory, departmentId);
   const universis = useStudentCourses();
   const eclass = useEclassLink((s) => s.link);
@@ -167,6 +171,27 @@ export default function MoreScreen() {
         </Card>
 
         <NotificationSettings />
+
+        <SectionHeader title={t('more.lesxi.section')} />
+        <Card padded={false} style={styles.card}>
+          <ListRow
+            icon="breakfast"
+            title={t('more.lesxi.breakfast')}
+            subtitle={t('more.lesxi.breakfastHint')}
+            accessibilityRole="switch"
+            onPress={() => setShowBreakfast(!showBreakfast)}
+            trailing={
+              <Switch
+                value={showBreakfast}
+                onValueChange={setShowBreakfast}
+                trackColor={{ false: colors.borderStrong, true: colors.primary }}
+                thumbColor={colors.surface}
+                accessibilityLabel={t('more.lesxi.breakfast')}
+                testID="more-show-breakfast"
+              />
+            }
+          />
+        </Card>
 
         <SectionHeader title={t('more.appearance.section')} />
         <Card style={styles.card}>

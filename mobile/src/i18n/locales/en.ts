@@ -428,6 +428,11 @@ export const en: Messages = {
       section: 'My department',
       change: 'Change department',
     },
+    lesxi: {
+      section: 'Restaurant',
+      breakfast: 'Breakfast in the menu',
+      breakfastHint: 'Breakfast, the same every day, above lunch',
+    },
     appearance: {
       section: 'Appearance',
       theme: 'Theme',
