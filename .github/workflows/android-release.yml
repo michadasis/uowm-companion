@@ -4,6 +4,11 @@ name: Android release
 # Release. Runs when a version tag is pushed (v1.0.0), or by hand for a tag
 # that already exists. Every release must be signed with the same key, so a
 # phone takes it as an update; the key lives only in the repo's secrets.
+#
+# Beside it, an IPA for the iPhone, built unsigned on a Mac: it is signed on
+# the student's own computer as it is sideloaded (Sideloadly, AltStore) with
+# their Apple ID. The two jobs don't wait on each other, & either publishes
+# what it built whether or not the other did.
 on:
   push:
     tags: ['v*']
@@ -12,12 +17,18 @@ on:
       tag:
         description: The version tag to build & publish, e.g. v1.0.0
         required: true
+      platform:
+        description: Which to build for that tag
+        type: choice
+        options: [both, android, ios]
+        default: both
 
 permissions:
   contents: write
 
 jobs:
   release:
+    if: github.event.inputs.platform != 'ios'
     runs-on: ubuntu-latest
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
@@ -118,8 +129,91 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           APK="uowm-companion-${TAG#v}.apk"
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" "$APK" --clobber
-          else
-            gh release create "$TAG" "$APK" --title "UoWM Companion ${TAG#v}" --generate-notes
+          # The iPhone job may have made the release a moment before: then the
+          # APK is added to it.
+          gh release create "$TAG" "$APK" --title "UoWM Companion ${TAG#v}" --generate-notes \
+            || gh release upload "$TAG" "$APK" --clobber
+
+  ios:
+    if: github.event.inputs.platform != 'android'
+    runs-on: macos-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: Check the tag matches the app's version
+        working-directory: mobile
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "v$VERSION" != "$TAG" ]; then
+            echo "Tag $TAG does not match the app's version $VERSION" >&2
+            exit 1
           fi
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install JS dependencies
+        working-directory: mobile
+        run: npm ci
+
+      - name: Generate the native iOS project & its pods
+        working-directory: mobile
+        run: |
+          npx expo prebuild --platform ios --no-install
+          cd ios && pod install
+
+      - name: Build the app for the iPhone, unsigned
+        working-directory: mobile/ios
+        env:
+          EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL }}
+        run: |
+          set -o pipefail
+          WORKSPACE=$(ls -d *.xcworkspace | head -1)
+          SCHEME=${WORKSPACE%.xcworkspace}
+          xcodebuild archive \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || {
+              grep -E "error:|\*\* ARCHIVE FAILED" "$RUNNER_TEMP/xcodebuild.log" | head -40
+              tail -n 60 "$RUNNER_TEMP/xcodebuild.log"
+              exit 1
+            }
+          tail -n 5 "$RUNNER_TEMP/xcodebuild.log"
+
+      - name: Package the IPA
+        run: |
+          APP=$(ls -d "$RUNNER_TEMP"/app.xcarchive/Products/Applications/*.app | head -1)
+          if [ -z "$APP" ]; then
+            echo "The archive holds no app" >&2
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qr "$GITHUB_WORKSPACE/uowm-companion-${TAG#v}.ipa" Payload)
+          ls -la "uowm-companion-${TAG#v}.ipa"
+
+      - name: Publish on the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          IPA="uowm-companion-${TAG#v}.ipa"
+          # The Android job may have made the release a moment before: then the
+          # IPA is added to it.
+          gh release create "$TAG" "$IPA" --title "UoWM Companion ${TAG#v}" --generate-notes \
+            || gh release upload "$TAG" "$IPA" --clobber
