@@ -115,8 +115,10 @@ describe('MenuView', () => {
 
     const card = await screen.findByTestId('menu-card-2026-11-23');
     expect(card).toHaveTextContent(
-      /Δευτέρα 23 Νοεμβρίου.*Σήμερα.*Μεσημεριανό.*Πρώτο πιάτο.*Κρεατόσουπα.*Κυρίως πιάτο.*Μοσχαράκι κοκκινιστό.*Βραδινό/,
+      /^Μεσημεριανό.*Πρώτο πιάτο.*Κρεατόσουπα.*Κυρίως πιάτο.*Μοσχαράκι κοκκινιστό.*Βραδινό/,
     );
+    // The strip, not the card, says which day it is.
+    expect(screen.getByRole('button', { name: 'Δευ 23', selected: true })).toBeOnTheScreen();
   });
 
   it('says when a meal has no menu', async () => {
@@ -238,7 +240,7 @@ describe('MenuView', () => {
       // Monday 23 November 2026 at 13:00, week 2 of the cycle.
       await renderMenu(new Date(2026, 10, 23, 13));
       await screen.findByText('Φασολάδα');
-      expect(screen.getByTestId('menu-card-2026-11-24')).toHaveTextContent(/Αύριο.*Γεμιστά/);
+      expect(screen.getByTestId('menu-card-2026-11-24')).toHaveTextContent(/Γεμιστά/);
 
       await act(() => swipe(1));
 

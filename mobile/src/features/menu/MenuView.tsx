@@ -16,6 +16,7 @@ import {
   Card,
   CardSkeleton,
   createStyles,
+  DayStripButton,
   Icon,
   ScreenTitle,
   SkeletonGroup,
@@ -23,7 +24,6 @@ import {
   Text,
   useTheme,
 } from '@/design';
-import { daysBetween } from '@/features/calendar/entries';
 import { addDays, isoDay, weekDates } from '@/features/calendar/status';
 import { useCalendar } from '@/features/calendar/useCalendar';
 import { useSettings } from '@/features/settings/store';
@@ -32,7 +32,6 @@ import { isNetworkError } from '@/lib/api';
 
 import { closureMessage, closureOn, isClosed } from './closure';
 import { daysForDate } from './cycle';
-import { DayDot } from './DayDot';
 import { WeekStrip } from './WeekStrip';
 import { dayLabel } from './format';
 import type { BreakfastGroup, Meal, MenuItem, MenuResponse } from './schema';
@@ -311,16 +310,6 @@ export function MenuView({ now = new Date(), city = null }: MenuViewProps) {
   }
 
   const week = [...weekDates(shown, false).values()];
-  const relative = (date: Date): string | null => {
-    const days = daysBetween(now, date);
-    return days === 0
-      ? t('menu.today')
-      : days === 1
-        ? t('menu.tomorrow')
-        : days === -1
-          ? t('menu.yesterday')
-          : null;
-  };
 
   // Whether the restaurant is shut that day, & why; or a notice over its menu.
   const closureFor = (date: Date): DayClosure | null => {
@@ -334,8 +323,6 @@ export function MenuView({ now = new Date(), city = null }: MenuViewProps) {
       menu={data}
       width={cardWidth}
       height={area?.height ?? 0}
-      relative={relative(date)}
-      isToday={isoDay(date) === todayIso}
       closure={closureFor(date)}
       showBreakfast={showBreakfast}
       language={language}
@@ -355,7 +342,7 @@ export function MenuView({ now = new Date(), city = null }: MenuViewProps) {
         renderDay={(date) => {
           const name = todayName(date);
           return (
-            <DayDot
+            <DayStripButton
               key={isoDay(date)}
               label={dayLabel(name, language, 'short')}
               date={date}
@@ -365,6 +352,7 @@ export function MenuView({ now = new Date(), city = null }: MenuViewProps) {
                 closureFor(date)?.closed === true ||
                 !daysForDate(data, date).some((d) => d.day === name)
               }
+              fill
               onPress={() => jumpTo(date)}
               testID={`menu-day-${isoDay(date)}`}
             />
@@ -411,8 +399,6 @@ function DayCard({
   menu,
   width,
   height,
-  relative,
-  isToday,
   closure,
   showBreakfast,
   language,
@@ -421,8 +407,6 @@ function DayCard({
   menu: MenuResponse;
   width: number;
   height: number;
-  relative: string | null;
-  isToday: boolean;
   closure: DayClosure | null;
   showBreakfast: boolean;
   language: Language;
@@ -431,33 +415,12 @@ function DayCard({
   const styles = useStyles();
   const name = todayName(date);
   const day = daysForDate(menu, date).find((d) => d.day === name);
-  const formatted = new Intl.DateTimeFormat(language === 'el' ? 'el-GR' : 'en-GB', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  }).format(date);
-  const heading = (
-    <View style={styles.cardHeader}>
-      <Text variant="heading" style={styles.grow} accessibilityRole="header">
-        {formatted.charAt(0).toLocaleUpperCase() + formatted.slice(1)}
-      </Text>
-      {relative ? (
-        <View style={[styles.dayPill, isToday ? styles.dayPillToday : null]}>
-          <Text variant="overline" color={isToday ? 'onPrimary' : 'onPrimaryMuted'}>
-            {relative}
-          </Text>
-        </View>
-      ) : null}
-    </View>
-  );
-
   // Shut: the day says so, & why, in place of its meals.
   if (closure?.closed) {
     return (
       <View style={[styles.slot, { width: width + gap, height }]}>
         <Card padded={false} style={[styles.card, { width }]} testID={`menu-card-${isoDay(date)}`}>
           <View style={[styles.cardContent, styles.grow]}>
-            {heading}
             <StateView
               kind="empty"
               icon="menu"
@@ -480,18 +443,14 @@ function DayCard({
           contentContainerStyle={styles.cardContent}
           testID={`menu-card-scroll-${isoDay(date)}`}
         >
-          {/* The date sits a small step above the first meal. */}
-          <View style={styles.dateGroup}>
-            {heading}
-            {closure ? <ClosureBanner message={closure.text} /> : null}
-            {showBreakfast && menu.breakfast.length > 0 ? (
-              <>
-                <BreakfastBlock groups={menu.breakfast} language={language} />
-                <View style={styles.rule} />
-              </>
-            ) : null}
-            <MealBlock kind="lunch" meal={day?.lunch ?? noMeal} language={language} />
-          </View>
+          {closure ? <ClosureBanner message={closure.text} /> : null}
+          {showBreakfast && menu.breakfast.length > 0 ? (
+            <>
+              <BreakfastBlock groups={menu.breakfast} language={language} />
+              <View style={styles.rule} />
+            </>
+          ) : null}
+          <MealBlock kind="lunch" meal={day?.lunch ?? noMeal} language={language} />
           <View style={styles.rule} />
           <MealBlock kind="dinner" meal={day?.dinner ?? noMeal} language={language} />
         </ScrollView>
@@ -513,7 +472,8 @@ const useStyles = createStyles((theme) => ({
     flexDirection: 'row',
     paddingHorizontal: theme.spacing[4],
     paddingTop: theme.spacing[3],
-    paddingBottom: theme.spacing[2],
+    paddingBottom: theme.spacing[3],
+    gap: theme.spacing[1],
   },
   pager: {
     flex: 1,
@@ -529,23 +489,6 @@ const useStyles = createStyles((theme) => ({
   cardContent: {
     padding: theme.spacing[4],
     gap: theme.spacing[3],
-  },
-  dateGroup: {
-    gap: theme.spacing[2],
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing[2],
-  },
-  dayPill: {
-    paddingHorizontal: theme.spacing[2],
-    paddingVertical: 2,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.primaryMuted,
-  },
-  dayPillToday: {
-    backgroundColor: theme.colors.primary,
   },
   meal: {
     gap: theme.spacing[3],
