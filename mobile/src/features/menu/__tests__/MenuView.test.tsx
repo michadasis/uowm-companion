@@ -168,67 +168,14 @@ describe('MenuView', () => {
     expect(await screen.findByText('Φασολάδα')).toBeOnTheScreen();
   });
 
-  describe('fitting the day to the card', () => {
-    const card = () => screen.getByTestId('menu-card-scroll-2026-11-23');
-    const measure = (viewport: number, content: number) => {
-      fireEvent(card(), 'layout', {
-        nativeEvent: { layout: { x: 0, y: 0, width: 300, height: viewport } },
-      });
-      fireEvent(card(), 'contentSizeChange', 300, content);
-    };
+  it('sets the day at the size of the rest of the app, scrolling when it runs long', async () => {
+    serve(menu);
+    await renderMenu();
+    await screen.findByText('Μοσχαράκι κοκκινιστό');
 
-    it('sets a day that fits roomily, & lets it stay put', async () => {
-      serve(menu);
-      await renderMenu();
-      await act(() => measure(500, 400));
-
-      expect(card()).toHaveProp('scrollEnabled', false);
-      expect(screen.getByText('Μοσχαράκι κοκκινιστό')).toHaveStyle({ fontSize: 19 });
-    });
-
-    it('sets a long day tighter, a step at a time, stopping at the first that fits', async () => {
-      serve(menu);
-      await renderMenu();
-      const dish = () => screen.getByText('Μοσχαράκι κοκκινιστό');
-      const besideItsDishes = () => screen.queryAllByText('Κυρίως πιάτο')[0];
-
-      await act(() => measure(400, 520));
-      expect(dish()).toHaveStyle({ fontSize: 16 });
-      await act(() => fireEvent(card(), 'contentSizeChange', 300, 450));
-      expect(dish()).toHaveStyle({ fontSize: 16 });
-      expect(besideItsDishes()).not.toHaveStyle({ width: 92 });
-
-      // The tightest sets each course's name beside its dishes.
-      await act(() => fireEvent(card(), 'contentSizeChange', 300, 420));
-      expect(dish()).toHaveStyle({ fontSize: 14 });
-      expect(besideItsDishes()).toHaveStyle({ width: 92 });
-
-      // Fitted: it stays put, & doesn't scroll.
-      await act(() => fireEvent(card(), 'contentSizeChange', 300, 390));
-      expect(dish()).toHaveStyle({ fontSize: 14 });
-      expect(card()).toHaveProp('scrollEnabled', false);
-    });
-
-    it('scrolls only a day too long for even the tightest', async () => {
-      serve(menu);
-      await renderMenu();
-      await act(() => measure(300, 600));
-      await act(() => fireEvent(card(), 'contentSizeChange', 300, 500));
-      await act(() => fireEvent(card(), 'contentSizeChange', 300, 450));
-      await act(() => fireEvent(card(), 'contentSizeChange', 300, 420));
-
-      expect(card()).toHaveProp('scrollEnabled', true);
-    });
-
-    it('lets a day with breakfast shown scroll, set as roomily as ever', async () => {
-      useSettings.setState({ showBreakfast: true });
-      serve(menu);
-      await renderMenu();
-      await act(() => measure(300, 600));
-
-      expect(card()).toHaveProp('scrollEnabled', true);
-      expect(screen.getByText('Μοσχαράκι κοκκινιστό')).toHaveStyle({ fontSize: 19 });
-    });
+    const card = screen.getByTestId('menu-card-scroll-2026-11-23');
+    expect(card).not.toHaveProp('scrollEnabled', false);
+    expect(screen.getByText('Μοσχαράκι κοκκινιστό')).toHaveStyle({ fontSize: 19 });
   });
 
   describe('when the restaurant is closed', () => {

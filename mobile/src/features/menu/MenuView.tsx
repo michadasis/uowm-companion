@@ -62,36 +62,21 @@ function itemText(item: MenuItem, language: Language): string {
   return language === 'en' ? item.en || item.el : item.el;
 }
 
-/**
- * How tightly a card sets its day, for the day to fit the screen without
- * breakfast: 0 as roomy as the rest of the app, each step after it a little
- * smaller or closer, & the last with each course's name beside its dishes.
- * A card stops at the roomiest that fits.
- */
-type Density = 0 | 1 | 2 | 3;
-const tightest: Density = 3;
-const dishType = {
-  main: ['heading', 'subheading', 'subheading', 'label'],
-  other: ['body', 'callout', 'callout', 'caption'],
-} as const;
-
 /** A meal's courses, each its name over its dishes, under the meal's title. */
 function MealBlock({
   kind,
   meal,
-  density,
   language,
 }: {
   kind: 'lunch' | 'dinner';
   meal: Meal;
-  density: Density;
   language: Language;
 }) {
   const { t } = useTranslation();
   const styles = useStyles();
   const filled = courses.filter((course) => meal[course].length > 0);
   return (
-    <View style={[styles.meal, densityGap[density]]} testID={`menu-meal-${kind}`}>
+    <View style={styles.meal} testID={`menu-meal-${kind}`}>
       <View style={styles.mealTitle}>
         <Icon name={kind} size={18} color="primary" />
         <Text variant="subheading" style={styles.grow}>
@@ -104,21 +89,13 @@ function MealBlock({
         </Text>
       ) : (
         filled.map((course) => (
-          // At the tightest, the course's name sits beside its dishes, not over them.
-          <View
-            key={course}
-            style={[styles.course, density === tightest ? styles.courseRow : null]}
-          >
-            <Text
-              variant="caption"
-              color="primary"
-              style={density === tightest ? styles.courseName : null}
-            >
+          <View key={course} style={styles.course}>
+            <Text variant="caption" color="primary">
               {t(`menu.courses.${course}`)}
             </Text>
             <View style={styles.dishes}>
               {meal[course].map((item, index) => (
-                <Text key={index} variant={dishType[course === 'main' ? 'main' : 'other'][density]}>
+                <Text key={index} variant={course === 'main' ? 'heading' : 'body'}>
                   {itemText(item, language)}
                 </Text>
               ))}
@@ -401,8 +378,7 @@ export function MenuView({ now = new Date(), city = null }: MenuViewProps) {
             testID="menu-days"
             data={dates}
             horizontal
-            // A new height lays every card out afresh, to fit it.
-            keyExtractor={(date) => `${isoDay(date)}:${Math.round(area.height)}`}
+            keyExtractor={(date) => isoDay(date)}
             renderItem={renderDay}
             extraData={[showBreakfast, language, calendar, cardWidth]}
             showsHorizontalScrollIndicator={false}
@@ -455,24 +431,6 @@ function DayCard({
   const styles = useStyles();
   const name = todayName(date);
   const day = daysForDate(menu, date).find((d) => d.day === name);
-  // With breakfast folded the day fits the card without scrolling: measured,
-  // it is set tighter a step at a time until it does. Only a day too long for
-  // even the tightest, on a small screen, still scrolls rather than be cut.
-  const [density, setDensity] = useState<Density>(0);
-  const [viewport, setViewport] = useState(0);
-  const [content, setContent] = useState(0);
-  // The latest of each measure, as the two arrive in either order.
-  const measured = useRef({ viewport: 0, content: 0 });
-  const overflows = viewport > 0 && content > viewport + 1;
-  // Each measure that finds the day too long for the card sets it a step
-  // tighter; the next measure says whether that was enough. Room to spare
-  // stays at the bottom, the courses kept close together.
-  const fit = () => {
-    const { viewport: v, content: c } = measured.current;
-    if (!showBreakfast && v > 0 && c > v + 1) {
-      setDensity((d) => (d < tightest ? ((d + 1) as Density) : d));
-    }
-  };
   const formatted = new Intl.DateTimeFormat(language === 'el' ? 'el-GR' : 'en-GB', {
     weekday: 'long',
     day: 'numeric',
@@ -518,29 +476,11 @@ function DayCard({
       <Card padded={false} style={[styles.card, { width }]} testID={`menu-card-${isoDay(date)}`}>
         <ScrollView
           nestedScrollEnabled
-          scrollEnabled={showBreakfast || (overflows && density === tightest)}
           showsVerticalScrollIndicator={false}
-          onLayout={(event) => {
-            const next = event.nativeEvent.layout.height;
-            if (next === measured.current.viewport) return;
-            measured.current.viewport = next;
-            setViewport(next);
-            fit();
-          }}
-          onContentSizeChange={(_, h) => {
-            measured.current.content = h;
-            setContent(h);
-            fit();
-          }}
-          contentContainerStyle={[
-            styles.cardContent,
-            densityGap[density],
-            density >= 2 ? styles.cardContentTight : null,
-          ]}
+          contentContainerStyle={styles.cardContent}
           testID={`menu-card-scroll-${isoDay(date)}`}
         >
-          {/* The date sits the same small step above the first meal on every
-              screen, whatever the card's density. */}
+          {/* The date sits a small step above the first meal. */}
           <View style={styles.dateGroup}>
             {heading}
             {closure ? <ClosureBanner message={closure.text} /> : null}
@@ -550,28 +490,15 @@ function DayCard({
                 <View style={styles.rule} />
               </>
             ) : null}
-            <MealBlock
-              kind="lunch"
-              meal={day?.lunch ?? noMeal}
-              density={density}
-              language={language}
-            />
+            <MealBlock kind="lunch" meal={day?.lunch ?? noMeal} language={language} />
           </View>
           <View style={styles.rule} />
-          <MealBlock
-            kind="dinner"
-            meal={day?.dinner ?? noMeal}
-            density={density}
-            language={language}
-          />
+          <MealBlock kind="dinner" meal={day?.dinner ?? noMeal} language={language} />
         </ScrollView>
       </Card>
     </View>
   );
 }
-
-// The space between a card's parts, & between a meal's courses, at each density.
-const densityGap = [{ gap: 12 }, { gap: 8 }, { gap: 6 }, { gap: 4 }] as const;
 
 const useStyles = createStyles((theme) => ({
   screen: {
@@ -602,9 +529,6 @@ const useStyles = createStyles((theme) => ({
   cardContent: {
     padding: theme.spacing[4],
     gap: theme.spacing[3],
-  },
-  cardContentTight: {
-    paddingVertical: theme.spacing[3],
   },
   dateGroup: {
     gap: theme.spacing[2],
@@ -637,14 +561,6 @@ const useStyles = createStyles((theme) => ({
   course: {
     gap: 2,
     paddingLeft: 18 + theme.spacing[2],
-  },
-  courseRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: theme.spacing[2],
-  },
-  courseName: {
-    width: 92,
   },
   dishes: {
     flex: 1,
