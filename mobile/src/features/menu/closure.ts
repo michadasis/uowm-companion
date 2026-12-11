@@ -9,8 +9,10 @@ import { addDays, dateOf, holidaysOn, isoDay } from '@/features/calendar/status'
  * a break the university takes (Christmas, Easter), a single holiday (the
  * university's or the city's own), the summer between the spring exams & the
  * September resits, or the first week of the resits, when it may not have
- * opened again yet. The restaurant publishes no dates of its own, so the
- * notice only ever says it may be closed.
+ * opened again yet. On all but the last the university is shut, & the
+ * restaurant with it: its day is shown closed, with no menu. Over the first
+ * days of the resits the menu is shown, under a notice that it may not have
+ * reopened yet.
  */
 export type Closure =
   | { kind: 'christmas' | 'easter'; holiday: CalendarHoliday }
@@ -44,7 +46,15 @@ export function closureOn(
   return null;
 }
 
-/** The notice for a closure, in the reader's language. */
+/** Whether the restaurant is shut that day, its menu not shown at all. */
+export function isClosed(closure: Closure): boolean {
+  return closure.kind !== 'reopening';
+}
+
+/**
+ * Why it is shut, in the reader's language: a few words under "closed". For
+ * the first days of the resits, the notice shown over the menu.
+ */
 export function closureMessage(closure: Closure, t: TFunction): string {
   if (closure.kind === 'holiday' && closure.holiday.key === 'local') {
     return t('menu.closure.local');

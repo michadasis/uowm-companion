@@ -30,7 +30,7 @@ import { useSettings } from '@/features/settings/store';
 import type { Language } from '@/features/settings/store';
 import { isNetworkError } from '@/lib/api';
 
-import { closureMessage, closureOn } from './closure';
+import { closureMessage, closureOn, isClosed } from './closure';
 import { daysForDate } from './cycle';
 import { DayDot } from './DayDot';
 import { WeekStrip } from './WeekStrip';
@@ -345,6 +345,12 @@ export function MenuView({ now = new Date(), city = null }: MenuViewProps) {
           : null;
   };
 
+  // Whether the restaurant is shut that day, & why; or a notice over its menu.
+  const closureFor = (date: Date): DayClosure | null => {
+    const closure = calendar ? closureOn(calendar, date, city) : null;
+    return closure ? { closed: isClosed(closure), text: closureMessage(closure, t) } : null;
+  };
+
   const renderDay = ({ item: date }: { item: Date }) => (
     <DayCard
       date={date}
@@ -353,10 +359,7 @@ export function MenuView({ now = new Date(), city = null }: MenuViewProps) {
       height={area?.height ?? 0}
       relative={relative(date)}
       isToday={isoDay(date) === todayIso}
-      notice={(() => {
-        const closure = calendar ? closureOn(calendar, date, city) : null;
-        return closure ? closureMessage(closure, t) : null;
-      })()}
+      closure={closureFor(date)}
       showBreakfast={showBreakfast}
       language={language}
     />
@@ -381,7 +384,10 @@ export function MenuView({ now = new Date(), city = null }: MenuViewProps) {
               date={date}
               selected={isoDay(date) === isoDay(shown)}
               today={isoDay(date) === todayIso}
-              off={!daysForDate(data, date).some((d) => d.day === name)}
+              off={
+                closureFor(date)?.closed === true ||
+                !daysForDate(data, date).some((d) => d.day === name)
+              }
               onPress={() => jumpTo(date)}
               testID={`menu-day-${isoDay(date)}`}
             />
@@ -418,6 +424,12 @@ export function MenuView({ now = new Date(), city = null }: MenuViewProps) {
   );
 }
 
+/** A day the restaurant is shut, & why; or one it may be shut, a notice over its menu. */
+interface DayClosure {
+  closed: boolean;
+  text: string;
+}
+
 function DayCard({
   date,
   menu,
@@ -425,7 +437,7 @@ function DayCard({
   height,
   relative,
   isToday,
-  notice,
+  closure,
   showBreakfast,
   language,
 }: {
@@ -435,10 +447,11 @@ function DayCard({
   height: number;
   relative: string | null;
   isToday: boolean;
-  notice: string | null;
+  closure: DayClosure | null;
   showBreakfast: boolean;
   language: Language;
 }) {
+  const { t } = useTranslation();
   const styles = useStyles();
   const name = todayName(date);
   const day = daysForDate(menu, date).find((d) => d.day === name);
@@ -460,11 +473,46 @@ function DayCard({
       setDensity((d) => (d < tightest ? ((d + 1) as Density) : d));
     }
   };
-  const heading = new Intl.DateTimeFormat(language === 'el' ? 'el-GR' : 'en-GB', {
+  const formatted = new Intl.DateTimeFormat(language === 'el' ? 'el-GR' : 'en-GB', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
   }).format(date);
+  const heading = (
+    <View style={styles.cardHeader}>
+      <Text variant="heading" style={styles.grow} accessibilityRole="header">
+        {formatted.charAt(0).toLocaleUpperCase() + formatted.slice(1)}
+      </Text>
+      {relative ? (
+        <View style={[styles.dayPill, isToday ? styles.dayPillToday : null]}>
+          <Text variant="overline" color={isToday ? 'onPrimary' : 'onPrimaryMuted'}>
+            {relative}
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
+
+  // Shut: the day says so, & why, in place of its meals.
+  if (closure?.closed) {
+    return (
+      <View style={[styles.slot, { width: width + gap, height }]}>
+        <Card padded={false} style={[styles.card, { width }]} testID={`menu-card-${isoDay(date)}`}>
+          <View style={[styles.cardContent, styles.grow]}>
+            {heading}
+            <StateView
+              kind="empty"
+              icon="menu"
+              title={t('menu.closed')}
+              message={closure.text}
+              testID={`menu-closed-${isoDay(date)}`}
+            />
+          </View>
+        </Card>
+      </View>
+    );
+  }
+
   return (
     <View style={[styles.slot, { width: width + gap, height }]}>
       <Card padded={false} style={[styles.card, { width }]} testID={`menu-card-${isoDay(date)}`}>
@@ -494,19 +542,8 @@ function DayCard({
           {/* The date sits the same small step above the first meal on every
               screen, whatever the card's density. */}
           <View style={styles.dateGroup}>
-            <View style={styles.cardHeader}>
-              <Text variant="heading" style={styles.grow} accessibilityRole="header">
-                {heading.charAt(0).toLocaleUpperCase() + heading.slice(1)}
-              </Text>
-              {relative ? (
-                <View style={[styles.dayPill, isToday ? styles.dayPillToday : null]}>
-                  <Text variant="overline" color={isToday ? 'onPrimary' : 'onPrimaryMuted'}>
-                    {relative}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-            {notice ? <ClosureBanner message={notice} /> : null}
+            {heading}
+            {closure ? <ClosureBanner message={closure.text} /> : null}
             {showBreakfast && menu.breakfast.length > 0 ? (
               <>
                 <BreakfastBlock groups={menu.breakfast} language={language} />

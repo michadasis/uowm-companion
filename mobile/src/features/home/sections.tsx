@@ -28,7 +28,7 @@ import {
 } from '@/features/schedules/timetable';
 import { useSchedule } from '@/features/schedules/useSchedule';
 import { daysForDate } from '@/features/menu/cycle';
-import { closureMessage, closureOn } from '@/features/menu/closure';
+import { closureMessage, closureOn, isClosed } from '@/features/menu/closure';
 import { mealFor } from '@/features/menu/hours';
 import { useMenu, todayName } from '@/features/menu/useMenu';
 import { useSettings } from '@/features/settings/store';
@@ -315,7 +315,9 @@ export function TodayMenuSection({ city }: { city: string | null }) {
     meal === 'breakfast'
       ? (data?.breakfast ?? []).map((group) => group.items.map(text).join(', '))
       : (today?.[meal].main ?? []).map(text);
-  // Over a break the food may be on the menu with no one serving it.
+  // Over a break the food may be on the menu with no one serving it: the
+  // restaurant is shown shut, & why; over the first days of the resits, that
+  // it may not have reopened yet.
   const { data: calendar } = useCalendar();
   const closure = calendar ? closureOn(calendar, now, city) : null;
 
@@ -328,7 +330,14 @@ export function TodayMenuSection({ city }: { city: string | null }) {
       {isLoading ? (
         <Loading />
       ) : closure ? (
-        <EmptyHint icon="date" text={closureMessage(closure, t)} />
+        <EmptyHint
+          icon="date"
+          text={
+            isClosed(closure)
+              ? `${t('menu.closed')} · ${closureMessage(closure, t)}`
+              : closureMessage(closure, t)
+          }
+        />
       ) : lines.length > 0 ? (
         <Card
           onPress={() => router.push('/menu')}

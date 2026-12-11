@@ -393,12 +393,13 @@ export const en: Messages = {
     breakfastEveryDay: 'Same every day',
     week: 'Week {{week}}',
     noMeal: 'No menu for this meal.',
+    closed: 'The restaurant is closed',
     closure: {
-      holiday: 'The restaurant may be closed for the holiday: {{name}}.',
-      local: 'The restaurant may be closed for the local holiday.',
-      christmas: 'The restaurant may be closed for the Christmas holidays.',
-      easter: 'The restaurant may be closed for the Easter holidays.',
-      summer: 'The restaurant may be closed for the summer break.',
+      holiday: 'Holiday: {{name}}',
+      local: 'Local holiday',
+      christmas: 'Christmas holidays',
+      easter: 'Easter holidays',
+      summer: 'Summer break',
       reopening: 'The restaurant may not have reopened yet for the new academic year.',
     },
     empty: {

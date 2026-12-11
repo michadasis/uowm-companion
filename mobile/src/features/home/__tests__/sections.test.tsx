@@ -233,7 +233,7 @@ describe('TodayMenuSection', () => {
     expect(screen.getByText('Πρωινό')).toBeOnTheScreen();
   });
 
-  it('says the restaurant may be closed over the Easter break', async () => {
+  it('says the restaurant is closed over the Easter break', async () => {
     at(13, 0, new Date(2027, 3, 28));
     respond({
       '/api/menu': menu,
@@ -246,9 +246,7 @@ describe('TodayMenuSection', () => {
     });
     await renderSection(<TodayMenuSection city={null} />);
 
-    expect(
-      await screen.findByText('Η λέσχη μπορεί να είναι κλειστή λόγω των διακοπών του Πάσχα.'),
-    ).toBeOnTheScreen();
+    expect(await screen.findByText('Η λέσχη είναι κλειστή · Διακοπές Πάσχα')).toBeOnTheScreen();
   });
 });
 

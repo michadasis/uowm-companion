@@ -231,7 +231,7 @@ describe('MenuView', () => {
     });
   });
 
-  describe('when the restaurant may be closed', () => {
+  describe('when the restaurant is closed', () => {
     const calendar: AcademicCalendar = {
       academicYear: '2026-2027',
       periods: [
@@ -244,30 +244,36 @@ describe('MenuView', () => {
       source: { url: 'https://www.uowm.gr/', label: 'ΠΔΜ' },
     };
 
-    it('says so on the card of a day in the Christmas break', async () => {
+    it('shows a day of the Christmas break closed, with no menu', async () => {
       serve(menu, calendar);
+      // Monday 28 December 2026, a Monday's menu & all.
       await renderMenu(new Date(2026, 11, 28, 13));
 
-      expect(
-        (
-          await screen.findAllByText(
-            'Η λέσχη μπορεί να είναι κλειστή λόγω των διακοπών των Χριστουγέννων.',
-          )
-        )[0],
-      ).toBeOnTheScreen();
+      const day = await screen.findByTestId('menu-card-2026-12-28');
+      expect(day).toHaveTextContent(/Η λέσχη είναι κλειστή.*Διακοπές Χριστουγέννων/);
+      expect(day).not.toHaveTextContent(/Μοσχαράκι κοκκινιστό/);
+      expect(screen.queryByTestId('menu-closure')).toBeNull();
     });
 
-    it('says so over the summer, after the spring exams', async () => {
+    it('shows the summer closed, after the spring exams', async () => {
       serve(menu, calendar);
-      await renderMenu(new Date(2027, 6, 6, 13));
+      await renderMenu(new Date(2027, 6, 5, 13));
 
-      expect(
-        (
-          await screen.findAllByText(
-            'Η λέσχη μπορεί να είναι κλειστή για τις καλοκαιρινές διακοπές.',
-          )
-        )[0],
-      ).toBeOnTheScreen();
+      const day = await screen.findByTestId('menu-card-2027-07-05');
+      expect(day).toHaveTextContent(/Η λέσχη είναι κλειστή.*Καλοκαιρινές διακοπές/);
+      expect(day).not.toHaveTextContent(/Μοσχαράκι κοκκινιστό/);
+    });
+
+    it('shows the menu over the first days of the resits, saying it may not have reopened', async () => {
+      serve(menu, calendar);
+      // Monday 30 August 2027, the resits' first day.
+      await renderMenu(new Date(2027, 7, 30, 13));
+
+      const day = await screen.findByTestId('menu-card-2027-08-30');
+      expect(day).toHaveTextContent(/Μοσχαράκι κοκκινιστό/);
+      expect(screen.getAllByTestId('menu-closure')[0]).toHaveTextContent(
+        'Η λέσχη μπορεί να μην έχει ανοίξει ακόμα για τη νέα ακαδημαϊκή χρονιά.',
+      );
     });
 
     it('says nothing on an ordinary day', async () => {

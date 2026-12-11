@@ -1,7 +1,7 @@
 import i18n from '@/i18n';
 import type { AcademicCalendar } from '@/features/calendar/schema';
 
-import { closureMessage, closureOn } from '../closure';
+import { closureMessage, closureOn, isClosed } from '../closure';
 
 // Parts of the 2026–27 calendar as the backend serves it.
 const calendar: AcademicCalendar = {
@@ -64,20 +64,31 @@ describe('closureOn', () => {
   });
 });
 
+describe('isClosed', () => {
+  it('shuts the restaurant over the breaks, the holidays & the summer, not the resits', () => {
+    const closed = (year: number, month: number, day: number) =>
+      isClosed(closureOn(calendar, on(year, month, day), 'kastoria')!);
+
+    expect(closed(2026, 12, 25)).toBe(true);
+    expect(closed(2027, 5, 1)).toBe(true);
+    expect(closed(2026, 10, 28)).toBe(true);
+    expect(closed(2026, 11, 11)).toBe(true);
+    expect(closed(2027, 7, 15)).toBe(true);
+    expect(closed(2027, 8, 30)).toBe(false);
+  });
+});
+
 describe('closureMessage', () => {
   it('words each kind, naming a single holiday', () => {
     const message = (year: number, month: number, day: number) =>
       closureMessage(closureOn(calendar, on(year, month, day), 'kastoria')!, t);
 
-    expect(message(2026, 10, 28)).toBe(
-      'Η λέσχη μπορεί να είναι κλειστή λόγω αργίας: Εθνική εορτή.',
-    );
-    expect(message(2026, 11, 11)).toBe('Η λέσχη μπορεί να είναι κλειστή λόγω της τοπικής αργίας.');
-    expect(message(2026, 12, 25)).toBe(
-      'Η λέσχη μπορεί να είναι κλειστή λόγω των διακοπών των Χριστουγέννων.',
-    );
-    expect(message(2027, 7, 15)).toBe(
-      'Η λέσχη μπορεί να είναι κλειστή για τις καλοκαιρινές διακοπές.',
+    expect(message(2026, 10, 28)).toBe('Αργία: Εθνική εορτή');
+    expect(message(2026, 11, 11)).toBe('Τοπική αργία');
+    expect(message(2026, 12, 25)).toBe('Διακοπές Χριστουγέννων');
+    expect(message(2027, 7, 15)).toBe('Καλοκαιρινές διακοπές');
+    expect(message(2027, 8, 30)).toBe(
+      'Η λέσχη μπορεί να μην έχει ανοίξει ακόμα για τη νέα ακαδημαϊκή χρονιά.',
     );
   });
 });
