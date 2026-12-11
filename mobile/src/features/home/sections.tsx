@@ -306,9 +306,12 @@ export function TodayMenuSection({ city }: { city: string | null }) {
 
   const now = new Date();
   const today = data ? daysForDate(data, now).find((day) => day.day === todayName(now)) : undefined;
-  // The meal being served, or the next one. Breakfast is the same every day,
-  // so it is shown a line per group rather than dish by dish.
-  const meal = mealFor(now);
+  // The meal being served, or the next one; with breakfast turned off, the
+  // morning shows the day's lunch. Breakfast is the same every day, so it is
+  // shown a line per group rather than dish by dish.
+  const showBreakfast = useSettings((s) => s.showBreakfast);
+  const served = mealFor(now);
+  const meal = served === 'breakfast' && !showBreakfast ? 'lunch' : served;
   const text = (item: { el: string; en: string }) =>
     language === 'en' ? item.en || item.el : item.el;
   const lines =

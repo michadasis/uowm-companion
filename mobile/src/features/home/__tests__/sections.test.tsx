@@ -36,7 +36,7 @@ async function renderSection(node: ReactNode) {
 beforeEach(() => {
   jest.clearAllMocks();
   (useRouter as jest.Mock).mockReturnValue({ push: jest.fn() });
-  useSettings.setState({ semesters: [] });
+  useSettings.setState({ semesters: [], showBreakfast: false });
   useSavedCourses.setState({ courses: null, updatedAt: null });
 });
 
@@ -225,12 +225,24 @@ describe('TodayMenuSection', () => {
   });
 
   it('shows breakfast in the morning, a line per group', async () => {
+    useSettings.setState({ showBreakfast: true });
     at(8, 30);
     respond({ '/api/menu': menu });
     await renderSection(<TodayMenuSection city={null} />);
 
     expect(await screen.findByText('Τσάι, Γάλα')).toBeOnTheScreen();
     expect(screen.getByText('Πρωινό')).toBeOnTheScreen();
+  });
+
+  it("shows the day's lunch in the morning with breakfast turned off", async () => {
+    useSettings.setState({ showBreakfast: false });
+    at(8, 30);
+    respond({ '/api/menu': menu });
+    await renderSection(<TodayMenuSection city={null} />);
+
+    expect(await screen.findByText('Μουσακάς')).toBeOnTheScreen();
+    expect(screen.getByText('Μεσημεριανό')).toBeOnTheScreen();
+    expect(screen.queryByText('Τσάι, Γάλα')).toBeNull();
   });
 
   it('says the restaurant is closed over the Easter break', async () => {
