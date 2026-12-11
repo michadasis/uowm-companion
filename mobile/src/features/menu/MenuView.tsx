@@ -4,6 +4,7 @@ import {
   Animated,
   FlatList,
   PixelRatio,
+  Platform,
   ScrollView,
   StyleSheet,
   useWindowDimensions,
@@ -252,22 +253,48 @@ export function MenuView({ now = new Date(), city = null }: MenuViewProps) {
       scrollX.setValue(index * stepFor(width));
     }
   };
+  // The day shown follows the cards.
+  const follow = useCallback(
+    (x: number) => {
+      const next = Math.round(x / step);
+      if (next >= 0 && next < dates.length) setOffset(next - todayIndex);
+    },
+    [step, dates.length, todayIndex],
+  );
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const x = event.nativeEvent.contentOffset.x;
     if (!touched.current && x < step / 2) return;
     scrollX.setValue(x);
-    const next = Math.round(x / step);
-    if (next !== index && next >= 0 && next < dates.length) setOffset(next - todayIndex);
+    follow(x);
   };
+  // Once the cards are touched, the phone moves the week strip with them
+  // itself, frame by frame, rather than wait on the app's JavaScript, busy
+  // with the cards coming in just as a new week slides over. Before that, a
+  // list can report being at its start while it opens on today, which only
+  // the JavaScript above can tell apart.
+  const [live, setLive] = useState(false);
+  const goLive = useCallback(() => {
+    touched.current = true;
+    setLive(true);
+  }, []);
+  const onScrollNative = useMemo(
+    () =>
+      Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
+        useNativeDriver: true,
+        listener: (event: NativeSyntheticEvent<NativeScrollEvent>) =>
+          follow(event.nativeEvent.contentOffset.x),
+      }),
+    [scrollX, follow],
+  );
   const jumpTo = useCallback(
     (date: Date) => {
       const target = dates.findIndex((d) => isoDay(d) === isoDay(date));
       if (target < 0) return;
-      touched.current = true;
+      goLive();
       setOffset(target - todayIndex);
       list.current?.scrollToIndex({ index: target, animated: true });
     },
-    [dates, todayIndex],
+    [dates, todayIndex, goLive],
   );
 
   const header = <ScreenTitle title={t('menu.title')} tone="amber" icon="mainDish" />;
@@ -363,7 +390,7 @@ export function MenuView({ now = new Date(), city = null }: MenuViewProps) {
       />
       <View style={styles.pager} onLayout={onLayout} testID="menu-pager">
         {area ? (
-          <FlatList
+          <Animated.FlatList
             ref={list}
             testID="menu-days"
             data={dates}
@@ -381,10 +408,8 @@ export function MenuView({ now = new Date(), city = null }: MenuViewProps) {
             initialScrollIndex={todayIndex}
             initialNumToRender={3}
             windowSize={5}
-            onScroll={onScroll}
-            onScrollBeginDrag={() => {
-              touched.current = true;
-            }}
+            onScroll={live && Platform.OS !== 'web' ? onScrollNative : onScroll}
+            onScrollBeginDrag={goLive}
             scrollEventThrottle={16}
           />
         ) : null}

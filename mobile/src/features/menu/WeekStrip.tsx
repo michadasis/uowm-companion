@@ -64,8 +64,13 @@ export function WeekStrip({
     const input: number[] = [];
     const output: number[] = [];
     weeks.forEach((week, k) => {
-      input.push(week.first * step, week.last * step);
-      output.push(-k * width || 0, -k * width || 0);
+      // A week of one day, at either end, is one point: the phone's own
+      // interpolation, which moves the strip, takes no two points alike.
+      const ends = week.first === week.last ? [week.first] : [week.first, week.last];
+      for (const end of ends) {
+        input.push(end * step);
+        output.push(-k * width || 0);
+      }
     });
     return scrollX.interpolate({ inputRange: input, outputRange: output, extrapolate: 'clamp' });
   }, [weeks, scrollX, step, width]);
